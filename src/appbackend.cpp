@@ -145,8 +145,9 @@ QHash<QString, QString> buildHeaderMap()
         for (const config::FieldDef& field : section.fields) {
             add(field.id, field.id);
             add(field.label, field.id);
-            add(i18n::tr(QStringLiteral("ca"), field.label), field.id);
+            add(i18n::tr(QStringLiteral("en"), field.label), field.id);
             add(i18n::tr(QStringLiteral("es"), field.label), field.id);
+            add(i18n::tr(QStringLiteral("ca"), field.label), field.id);
         }
     }
 
@@ -157,8 +158,9 @@ QHash<QString, QString> buildHeaderMap()
                 continue;
             }
             add(column.header, column.field);
-            add(i18n::tr(QStringLiteral("ca"), column.header), column.field);
+            add(i18n::tr(QStringLiteral("en"), column.header), column.field);
             add(i18n::tr(QStringLiteral("es"), column.header), column.field);
+            add(i18n::tr(QStringLiteral("ca"), column.header), column.field);
         }
     }
 
@@ -178,8 +180,9 @@ QString normalizeImportedValue(const config::FieldDef& field, QString value)
             if (value.compare(option.value, Qt::CaseInsensitive) == 0
                 || valueKey == normalizedKey(option.value)
                 || valueKey == normalizedKey(option.label)
-                || valueKey == normalizedKey(i18n::tr(QStringLiteral("ca"), option.label))
-                || valueKey == normalizedKey(i18n::tr(QStringLiteral("es"), option.label))) {
+                || valueKey == normalizedKey(i18n::tr(QStringLiteral("en"), option.label))
+                || valueKey == normalizedKey(i18n::tr(QStringLiteral("es"), option.label))
+                || valueKey == normalizedKey(i18n::tr(QStringLiteral("ca"), option.label))) {
                 return option.value;
             }
         }
@@ -314,6 +317,7 @@ AppBackend::AppBackend(QObject* parent)
     QSettings settings;
     m_language =
         i18n::normalize(settings.value(kLanguageKey, m_language).toString());
+    i18n::installQtTranslations(m_language);
 
     for (const TableDef& table : tablesconfig::tables()) {
         auto* model = new PeopleTableModel(table.columns, table.filters, this);
@@ -419,6 +423,7 @@ void AppBackend::setLanguage(const QString& language)
     m_language = normalized;
     QSettings settings;
     settings.setValue(kLanguageKey, m_language);
+    i18n::installQtTranslations(m_language);
 
     for (PeopleTableModel* model : m_models) {
         model->setLanguage(m_language);
@@ -438,7 +443,7 @@ QString AppBackend::databasePath() const
 QString AppBackend::version() const
 {
     const QString value = QCoreApplication::applicationVersion();
-    return value.isEmpty() ? QStringLiteral("1.0.0") : value;
+    return value.isEmpty() ? QStringLiteral(CATHOLIC_FORMATION_VERSION) : value;
 }
 
 QString AppBackend::qtVersion() const
@@ -752,9 +757,15 @@ QVariantMap AppBackend::importTable(const QString& tableId, const QUrl& url)
     xlsx::Sheet sheet;
     QString error;
     if (!xlsx::importSheet(path, &sheet, &error)) {
+        const QString openPrefix = QStringLiteral("No s'ha pogut obrir el fitxer: ");
+        QString localizedError = i18n::tr(m_language, error);
+        if (error.startsWith(openPrefix)) {
+            localizedError = i18n::tr(m_language, openPrefix)
+                             + error.mid(openPrefix.size());
+        }
         return failure(i18n::tr(m_language,
                                 QStringLiteral("❌ No s'ha pogut importar: "))
-                       + error);
+                       + localizedError);
     }
 
     const QHash<QString, QString> headerMap = buildHeaderMap();

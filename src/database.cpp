@@ -13,6 +13,7 @@
 #include <QSqlQuery>
 #include <QSet>
 #include <QSqlRecord>
+#include <QStandardPaths>
 #include <QVariant>
 
 #include <stdexcept>
@@ -56,6 +57,37 @@ QStringList quotedFields()
     return fields;
 }
 
+QString standardDataDir()
+{
+    return QDir::cleanPath(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+}
+
+bool samePath(const QString& a, const QString& b)
+{
+#ifdef Q_OS_WIN
+    return a.compare(b, Qt::CaseInsensitive) == 0;
+#else
+    return a == b;
+#endif
+}
+
+bool copyDatabaseFile(const QString& source, const QString& target)
+{
+    if (QFile::exists(target) || !QFile::copy(source, target)) {
+        return false;
+    }
+    // Conserva los ficheros de diario/transacciones pendientes si los hubiera.
+    for (const char* suffix : {"-wal", "-shm", "-journal"}) {
+        const QString sideSource = source + QLatin1String(suffix);
+        const QString sideTarget = target + QLatin1String(suffix);
+        if (QFile::exists(sideSource) && !QFile::exists(sideTarget)) {
+            QFile::copy(sideSource, sideTarget);
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 QString path()
@@ -65,18 +97,47 @@ QString path()
         return QString::fromLocal8Bit(override);
     }
 
+    const QString dataDir = standardDataDir();
+    QDir dir(dataDir);
+    if (!dir.exists() && !dir.mkpath(QStringLiteral("."))) {
+        qWarning("Cannot create application data directory: %s",
+                 qPrintable(dataDir));
+    }
+
+    const QString target = dataDir + QLatin1Char('/') + kFileName;
+    if (QFileInfo::exists(target)) {
+        return target;
+    }
+
+    // Migración desde las ubicaciones usadas por la versión 1.x: la base de
+    // datos se guardaba junto al ejecutable (o en la carpeta de instalación),
+    // lo que causaba errores de permisos en Program Files y podía borrarse al
+    // desinstalar. Se copia sin borrar el original.
     const QString appDir = QCoreApplication::applicationDirPath();
-    const QString appDb = appDir + QLatin1Char('/') + kFileName;
-    if (QFileInfo::exists(appDb)) {
-        return appDb;
+    const QStringList legacyCandidates = {
+        QDir::cleanPath(appDir + QLatin1Char('/') + kFileName),
+        QDir::cleanPath(appDir + QStringLiteral("/../") + kFileName),
+        QDir::cleanPath(QDir::currentPath() + QLatin1Char('/') + kFileName),
+    };
+
+    for (const QString& candidate : legacyCandidates) {
+        const QFileInfo info(candidate);
+        if (!info.exists() || !info.isFile()) {
+            continue;
+        }
+        const QString sourcePath = QDir::cleanPath(info.absoluteFilePath());
+        if (samePath(sourcePath, target)) {
+            continue;
+        }
+        if (copyDatabaseFile(sourcePath, target)) {
+            qInfo("Database migrated from %s to %s",
+                  qPrintable(sourcePath), qPrintable(target));
+            break;
+        }
+        qWarning("Could not migrate database from %s", qPrintable(sourcePath));
     }
 
-    const QString workingDb = QDir::currentPath() + QLatin1Char('/') + kFileName;
-    if (QFileInfo::exists(workingDb)) {
-        return workingDb;
-    }
-
-    return appDb;
+    return target;
 }
 
 void init()

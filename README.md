@@ -1,26 +1,27 @@
-# Formación católica
+# Catholic Formation
 
-Aplicación de escritorio para la gestión de datos de catequesis de una parroquia. Está pensada como una herramienta sencilla y universal, para que cualquier sacerdote o responsable de catequesis pueda descargarla y usarla en su parroquia.
+**Catholic Formation** (`catholic-formation` en línea de comandos y archivos) es una aplicación de escritorio para la gestión de datos de catequesis de una parroquia, desarrollada con Qt 6 (QML) y C++17. Está pensada como una herramienta sencilla y universal para que cualquier sacerdote o responsable de catequesis pueda descargarla y usarla en su parroquia.
 
-La aplicación conserva el modelo de datos y las funciones principales de la aplicación original de gestión de catequesis, con una página de inicio para acceder a las vistas del programa, exportación/importación a Excel, desplegables configurables y selector de idioma español/catalán.
+- **Versión:** 2.0.0 (`project(VERSION)` en `CMakeLists.txt` es la única fuente de verdad).
+- **Idiomas de interfaz:** **English** (por defecto), **Español** y **Català**, seleccionables en *Settings* y guardados automáticamente en `QSettings` (clave `"language"`). Las traducciones estándar de Qt (diálogos, botones, controles) también se localizan al cambiar de idioma.
 
 ## Características
 
 - Formulario de inscripción de datos.
 - Base de datos completa y vistas por categorías (datos personales, familiares, escolares, parroquiales, inscripción a catequesis y actualización de datos).
 - Búsqueda, alta, edición y eliminación de registros.
-- Exportación e importación en Excel (`.xlsx`).
+- Exportación e importación en Excel (`.xlsx`) (encabezados reconocidos en catalán, castellano e inglés).
 - Exportación a PDF e impresión A4 del formulario.
-- Base de datos local SQLite que se crea automáticamente al iniciar la aplicación (empieza vacía).
-- Interfaz en español y catalán.
+- Base de datos local SQLite por usuario (segura con el programa instalado en `Program Files`).
+- Desplegables configurables desde la aplicación.
 
 ## Tecnologías
 
 - C++17
 - Qt 6 (Core, Gui, Widgets, Qml, Quick, QuickControls2, QuickDialogs2, PrintSupport, Sql)
-- QML para la interfaz
+- QML para la interfaz (estilo `Basic`)
 - SQLite (driver `QSQLITE` de Qt)
-- CMake y Ninja
+- CMake (Presets y CPack) y Ninja
 
 ## Requisitos
 
@@ -32,12 +33,18 @@ La aplicación conserva el modelo de datos y las funciones principales de la apl
 En Fedora, por ejemplo:
 
 ```bash
-sudo dnf install qt6-qtbase-devel qt6-qtdeclarative-devel cmake ninja-build gcc-c++
+sudo dnf install qt6-qtbase-devel qt6-qtdeclarative-devel zlib-devel cmake ninja-build gcc-c++
+```
+
+En Ubuntu/Debian:
+
+```bash
+sudo apt-get install qt6-base-dev qt6-declarative-dev qt6-tools-dev zlib1g-dev cmake ninja-build g++
 ```
 
 ## Compilar y ejecutar
 
-Con CMake Presets (recomendado):
+Con CMake Presets (recomendado, guía §12.1):
 
 ```bash
 cmake --preset dev
@@ -45,56 +52,91 @@ cmake --build --preset dev
 ./build/dev/catholic-formation
 ```
 
-Build de release:
+Otros presets disponibles: `release` (Release) y `ci` (RelWithDebInfo, usado en CI).
+
+## Pruebas
 
 ```bash
-cmake --preset release
-cmake --build --preset release
-./build/release/catholic-formation
+ctest --preset dev --output-on-failure
+# o con el preset de CI:
+cmake --preset ci && cmake --build --preset ci
+ctest --preset ci --output-on-failure
 ```
 
-## AppImage (Linux)
-
-```bash
-./packaging/build-appimage.sh
-```
-
-El AppImage se genera en `dist/`.
-
-## Instalador de Windows
-
-Con la carpeta `dist/catholic-formation-<version>-win64/` ya desplegada:
-
-```bash
-./packaging/build-windows-installer.sh
-```
-
-En Windows también puedes usar:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-windows-installer.ps1
-```
-
-El instalador se genera en `dist/catholic-formation-<version>-win64-setup.exe`.
+El test de integración cubre la interfaz QML (incluido el selector de idiomas y los traductores estándar de Qt), el backend, la importación/exportación y la ubicación/migración de la base de datos (en directorios temporales aislados).
 
 ## Datos y base de datos
 
-- La aplicación usa un archivo local `catequesi.db` (SQLite).
-- Si no existe, se crea automáticamente al arrancar, con la estructura necesaria y sin datos.
-- Esto permite usar el programa como plantilla: descarga, compila/ejecuta y empieza a registrar datos.
+La base de datos (`catequesi.db`) **no** se guarda junto al ejecutable: se almacena en la carpeta de datos del usuario (`QStandardPaths::AppDataLocation`), de modo que la aplicación funciona correctamente instalada en `C:\Program Files` y los datos sobreviven a desinstalaciones y actualizaciones:
+
+- **Windows:** `%APPDATA%\CatholicFormation\catholic-formation\catequesi.db`
+- **Linux:** `~/.local/share/CatholicFormation/catholic-formation/catequesi.db`
+- **macOS:** `~/Library/Application Support/CatholicFormation/catholic-formation/catequesi.db`
+
+Detalles:
+
+- Si no existe, se crea automáticamente al arrancar con el esquema necesario y vacía.
+- **Migración desde la versión 1.x:** si aún no existe una base de datos en la nueva ubicación, se copia automáticamente la que existiera junto al ejecutable (`catequesi.db` o `../catequesi.db` relativo al `.exe`, o en el directorio de trabajo). **El archivo original no se borra ni se sobrescribe.** El instalador de Windows también rescata la base de datos antes de ejecutar el desinstalador antiguo.
+- Si falla la apertura de la base de datos, la aplicación muestra un mensaje de error (`QMessageBox`) en lugar de continuar sin datos.
+- Variable de entorno `CATEQUESI_DB`: permite forzar una ruta de archivo SQLite concreta (útil para pruebas o perfiles portables).
+- Preferencias (`QSettings`): organización `CatholicFormation`, aplicación `catholic-formation`.
+
+## Paquetes e instaladores (`packaging/`)
+
+Todos los archivos y scripts de empaquetado viven en `packaging/` (no se usa una carpeta `installer/` en la raíz, siguiendo la guía Qt 6 §3 y §11). Los artefactos finales se generan en `dist/` con el prefijo `catholic-formation-2.0.0-`:
+
+- **Windows (desde Linux, MinGW cruzado):**
+
+  ```bash
+  ./packaging/build-windows-installer.sh
+  ```
+
+  Compila en `build/windows-mingw` con el toolchain Qt de MinGW, despliega con `packaging/deploy-windows.py` (cierra recursivamente las DLL vía `objdump`, copia plugins y módulos QML completos y traducciones `.qm` de Qt, y escribe `bin/qt.conf` con `QmlImports`), y genera:
+  - `dist/catholic-formation-2.0.0-win64/` (carpeta autocontenida)
+  - `dist/catholic-formation-2.0.0-win64.zip`
+  - `dist/catholic-formation-2.0.0-win64-setup.exe` (instalador NSIS MUI2 en inglés, `packaging/catholic-formation.nsi`)
+
+  Requisitos en Fedora: `mingw64-gcc-c++ mingw64-binutils mingw64-qt6-qtbase mingw64-qt6-qtdeclarative mingw64-qt6-qtshadertools mingw64-qt6-qtsvg mingw-nsis-base mingw64-nsis cmake ninja-build python3`. Si el `makensis` instalado no encuentra el stub `x86-unicode` por defecto pero tiene stubs/plugins `amd64-unicode` (paquete `mingw-nsis` de Fedora), el script crea automáticamente un `NSISDIR` espejo local en `build/nsis-stubs` sin `root` y activa `Target amd64-unicode` mediante `-DMINGW_NSIS_AMD64=1` (bloque `!ifdef` en el `.nsi`, inofensivo en NSIS oficial de Windows). El ZIP contiene una única carpeta raíz `catholic-formation-2.0.0-win64/`. Usa `--skip-build` para reempaquetar sin recompilar.
+
+- **Windows (compilación nativa en Windows con PowerShell):**
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File packaging\build-windows-installer.ps1
+  ```
+
+  Instala a `C:\Program Files\CatholicFormation` con el programa en `bin\catholic-formation.exe`, accesos directos **«Catholic Formation»** en el Escritorio y en `Inicio -> Utilidades`, y entrada en *Aplicaciones instaladas*. Al actualizar desde 1.0 elimina las entradas/accesos antiguos «Formación católica» y conserva los datos. El desinstalador **nunca** borra la base de datos ni las preferencias del usuario.
+
+- **AppImage (Linux x86_64):**
+
+  ```bash
+  ./packaging/build-appimage.sh
+  ```
+
+  Compila en `build/appimage`, despliega con `linuxdeploy` + plugin Qt en una sola pasada (`NO_STRIP=1` para evitar el `strip` antiguo del plugin), verifica con `qmlimportscanner` que todos los módulos QML se resuelven dentro de la AppDir y genera `dist/catholic-formation-2.0.0-x86_64.AppImage` con `appimagetool`.
+
+- **CPack (CI multiplataforma y builds locales):**
+
+  ```bash
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  cmake --build build --parallel
+  cpack --config build/CPackConfig.cmake -C Release -B build/packages
+  ```
+
+  Generadores por defecto: `NSIS;ZIP` en Windows, `DragNDrop` en macOS y `TGZ` en Linux. En Windows/macOS nativos se ejecuta `qt_generate_deploy_qml_app_script()` durante `install()` cuando hay `windeployqt`/`macdeployqt` disponible.
 
 ## Estructura del proyecto
 
-- `src/`: código C++ (núcleo y arranque).
-- `src/qml/`: interfaz QML.
-- `assets/`: recursos gráficos originales.
-- `tests/`: pruebas.
-- `packaging/`: archivos de empaquetado/instalación.
-- `.github/`: CI, plantillas y automatización.
+- `src/`: código C++ (`main.cpp`, núcleo, modelos, Excel, i18n) y `src/qml/` (interfaz QML).
+- `assets/`: recursos gráficos e icono Windows (`programa_icon.ico`).
+- `tests/`: prueba de integración (`smoke_test.cpp`).
+- `packaging/`: `.desktop`, AppStream (`metainfo.xml`), icono Linux 256×256 (`catholic-formation.png`), script NSIS, `LEEME.txt`, `deploy-windows.py`, `version.rc.in` y scripts de empaquetado.
+- `docs/`: documentación adicional (capturas, etc.).
+- `.github/`: workflows CI/release, plantillas de issues y PR, `dependabot.yml`.
+- `build/`: directorio de compilación (ignorado por git).
 
 ## Contribuir
 
-Consulta [CONTRIBUTING.md](CONTRIBUTING.md) y el [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md) y el [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Para comunicar vulnerabilidades, revisa [SECURITY.md](SECURITY.md).
 
 ## Licencia
 
@@ -104,3 +146,4 @@ Este proyecto se distribuye bajo la licencia MIT. Consulta el archivo [LICENSE](
 
 - Autor: Juan Miguel Martin
 - Contacto: diocesis.hispaniarum7@gmail.com
+- Repositorio: https://github.com/diocesishispaniarum7/catholic-formation

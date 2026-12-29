@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.diocesishispaniarum7.catholic-formation</id>
+  <name>Catholic Formation</name>
+  <summary>Parish catechesis data management</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer>
+    <name>Juan Miguel Martin</name>
+  </developer>
+  <description>
+    <p>
+      Catholic Formation helps parish priests and catechists register and
+      maintain catechesis records. It provides personal, family, school and
+      parish data views, configurable dropdown lists, Excel import and export,
+      and PDF or A4 printing of registration forms.
+    </p>
+    <p>
+      Data is stored locally in a SQLite database inside the user's application
+      data directory. The interface is available in English (default), Spanish
+      and Catalan.
+    </p>
+  </description>
+  <launchable type="desktop-id">catholic-formation.desktop</launchable>
+  <provides>
+    <binary>catholic-formation</binary>
+  </provides>
+  <url type="homepage">https://github.com/diocesishispaniarum7/catholic-formation</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.0" date="2026-12-29">
+      <description>
+        <p>English default UI with language selector (English, Spanish, Catalan), safer per-user database storage, and refreshed packaging.</p>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-12-26"/>
+  </releases>
+</component>

@@ -133,9 +133,10 @@ Item {
             }
 
             Text {
+                objectName: "homeVersionLabel"
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                text: backend.tr(backend.language, "Versió 1.0")
+                text: backend.tr(backend.language, "Versió %1").arg(backend.version)
                 color: Theme.textMuted
                 font.pointSize: 8
                 horizontalAlignment: Text.AlignHCenter

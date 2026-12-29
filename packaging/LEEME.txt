@@ -1,0 +1,29 @@
+Catholic Formation
+==================
+
+Desktop application for managing parish catechesis data.
+Version 2.0.0. Default interface language: English.
+Change language in Settings: English (default), Español, Català.
+
+Data and database
+-----------------
+- Data is stored locally in SQLite (file catequesi.db), inside the user's
+  application data folder (never inside Program Files):
+
+    Windows: %APPDATA%\CatholicFormation\catholic-formation\catequesi.db
+    Linux:   ~/.local/share/CatholicFormation/catholic-formation/catequesi.db
+
+- If you are upgrading from version 1.x, your existing database is copied
+  automatically to the location above. The original file is left untouched.
+- Uninstalling Catholic Formation does NOT delete your database or settings.
+
+Installation and shortcuts (Windows)
+------------------------------------
+- Installed to: C:\Program Files\CatholicFormation\bin\catholic-formation.exe
+- Shortcuts: Desktop and Start Menu -> Utilidades ("Catholic Formation").
+- To uninstall: Settings -> Apps -> Installed apps -> Catholic Formation,
+  or run uninstall.exe in the installation folder.
+
+Author: Juan Miguel Martin
+Contact: diocesis.hispaniarum7@gmail.com
+License: MIT (see LICENSE.txt)

@@ -24,14 +24,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgl1-mesa-dev
+          sudo apt-get install -y ninja-build libgl1-mesa-dev zlib1g-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ matrix.qt }}
           cache: true
-          modules: 'qtdeclarative'
+          modules: 'qtdeclarative qtshadertools'
 
       - name: Configure
         run: cmake --preset ci
@@ -40,4 +40,4 @@ jobs:
         run: cmake --build --preset ci --parallel
 
       - name: Test
-        run: ctest --preset ci
+        run: ctest --preset ci --output-on-failure

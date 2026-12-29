@@ -3,24 +3,28 @@
 #include <QString>
 #include <QStringList>
 
-/// Traduccions de la interfície.
+/// UI translations.
 ///
-/// Els textos "canònics" del codi són en català (idioma original de
-/// l'aplicació). Quan l'usuari tria l'espanyol, `tr()` retorna el text
-/// traduït; amb el català retorna el text original. Els textos que no
-/// figuren al diccionari es mostren tal qual.
+/// Canonical strings in the code are Catalan (the app's original language).
+/// `tr()` translates them to English or Spanish, or returns the original
+/// Catalan text unchanged. Strings not found in a dictionary are returned
+/// as-is.
 namespace i18n {
 
-/// Idiomes disponibles a la configuració.
+/// Language codes available in settings ("en", "es", "ca").
 QStringList languages();
 
-/// Codi d'idioma per defecte ("es" o "ca").
+/// Default language code ("en").
 QString defaultLanguage();
 
-/// Normalitza un codi d'idioma; si no és conegut, retorna el per defecte.
+/// Normalizes a language code; returns the default if unknown.
 QString normalize(const QString& language);
 
-/// Tradueix `text` a l'idioma indicat.
+/// Translates `text` to the given language.
 QString tr(const QString& language, const QString& text);
+
+/// Installs Qt's own translation catalogs (qtbase, qtdeclarative) so standard
+/// dialogs and Qt Quick controls match the selected UI language.
+void installQtTranslations(const QString& language);
 
 }  // namespace i18n

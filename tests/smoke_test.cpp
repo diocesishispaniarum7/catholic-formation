@@ -1,7 +1,7 @@
 // Prova d'integració del projecte C++:
 //   - backend i base de dades (cerca, filtres, CRUD)
 //   - arrencada real de Main.qml, navegació des de la pàgina d'inici
-//   - canvi d'idioma espanyol/català i persistència de la selecció
+//   - canvi d'idioma anglès (per defecte)/espanyol/català i persistència de la selecció
 
 #include "appbackend.h"
 #include "database.h"
@@ -24,6 +24,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -249,17 +250,17 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
           itemByName(content, QStringLiteral("printFormButton")) != nullptr);
 
     QQuickItem* homeTitle = itemByName(content, QStringLiteral("homeTitle"));
-    check(QStringLiteral("títol FORMACIÓN CATÓLICA"),
+    check(QStringLiteral("títol Catholic Formation"),
           homeTitle != nullptr
               && homeTitle->property("text").toString()
-                     == QStringLiteral("FORMACIÓN CATÓLICA"),
+                     == QStringLiteral("Catholic Formation"),
           homeTitle ? homeTitle->property("text").toString()
                     : QStringLiteral("<sense títol>"));
     QQuickItem* homeSubtitle = itemByName(content, QStringLiteral("homeSubtitle"));
-    check(QStringLiteral("ròtol VISTAS DEL PROGRAMA"),
+    check(QStringLiteral("ròtol PROGRAM VIEWS"),
           homeSubtitle != nullptr
               && homeSubtitle->property("text").toString()
-                     == QStringLiteral("VISTAS DEL PROGRAMA"),
+                     == QStringLiteral("PROGRAM VIEWS"),
           homeSubtitle ? homeSubtitle->property("text").toString()
                        : QStringLiteral("<sense ròtol>"));
 
@@ -285,14 +286,14 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
               && !appHeader->property("visible").toBool());
 
     const QStringList expectedButtons = {
-        QStringLiteral("FORMULARIO INSCRIPCIÓN DE DATOS"),
-        QStringLiteral("BASE DE DATOS COMPLETA"),
-        QStringLiteral("DATOS PERSONALES"),
-        QStringLiteral("DATOS FAMILIARES"),
-        QStringLiteral("DATOS ESCOLARES"),
-        QStringLiteral("DATOS PARROQUIALES"),
-        QStringLiteral("INSCRIPCIÓN A LA CATEQUESIS"),
-        QStringLiteral("ACTUALIZACIÓN DE DATOS"),
+        QStringLiteral("DATA REGISTRATION FORM"),
+        QStringLiteral("COMPLETE DATABASE"),
+        QStringLiteral("PERSONAL DATA"),
+        QStringLiteral("FAMILY DATA"),
+        QStringLiteral("SCHOOL DATA"),
+        QStringLiteral("PARISH DATA"),
+        QStringLiteral("CATECHESIS REGISTRATION"),
+        QStringLiteral("DATA UPDATE"),
     };
     for (int i = 0; i < expectedButtons.size(); ++i) {
         QQuickItem* button = itemByName(
@@ -304,18 +305,30 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
                      : QStringLiteral("<sense botó>"));
     }
 
-    check(QStringLiteral("idioma per defecte espanyol"),
-          backend.language() == QStringLiteral("es"), backend.language());
+    check(QStringLiteral("idioma per defecte anglès"),
+          backend.language() == QStringLiteral("en"), backend.language());
     check(QStringLiteral("títol de la finestra"),
-          window->title() == QStringLiteral("FORMACIÓN CATÓLICA"), window->title());
-    check(QStringLiteral("seccions traduïdes a l'espanyol"),
-          sectionTitle(backend, 0) == QStringLiteral("📋 DATOS PERSONALES"),
+          window->title() == QStringLiteral("Catholic Formation"), window->title());
+    check(QStringLiteral("versió de l'aplicació 2.0.0"),
+          backend.version() == QStringLiteral("2.0.0")
+              && QCoreApplication::applicationVersion() == QStringLiteral("2.0.0"),
+          backend.version());
+    QQuickItem* homeVersionLabel =
+        itemByName(content, QStringLiteral("homeVersionLabel"));
+    check(QStringLiteral("peu de versió a l'inici"),
+          homeVersionLabel != nullptr
+              && homeVersionLabel->property("text").toString()
+                     == QStringLiteral("Version 2.0.0"),
+          homeVersionLabel ? homeVersionLabel->property("text").toString()
+                           : QStringLiteral("<sense versió>"));
+    check(QStringLiteral("seccions traduïdes a l'anglès"),
+          sectionTitle(backend, 0) == QStringLiteral("📋 PERSONAL DATA"),
           sectionTitle(backend, 0));
-    check(QStringLiteral("taules traduïdes a l'espanyol"),
-          tableTitle(backend, 0) == QStringLiteral("🗂️ Base de datos completa"),
+    check(QStringLiteral("taules traduïdes a l'anglès"),
+          tableTitle(backend, 0) == QStringLiteral("🗂️ Complete database"),
           tableTitle(backend, 0));
     check(QStringLiteral("personals és la segona vista"),
-          tableTitle(backend, 1) == QStringLiteral("👤 Personales"),
+          tableTitle(backend, 1) == QStringLiteral("👤 Personal"),
           tableTitle(backend, 1));
 
     // ---------- Vista BASE DE DATOS COMPLETA ----------
@@ -354,13 +367,13 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
               completeHeaders.value(0) == QStringLiteral("ID"),
               completeHeaders.value(0));
         check(QStringLiteral("columna Tel. Casa al model"),
-              completeHeaders.value(7) == QStringLiteral("TEL. CASA"),
+              completeHeaders.value(7) == QStringLiteral("HOME TEL."),
               completeHeaders.value(7));
         check(QStringLiteral("columna Data Bapt. al model"),
-              completeHeaders.value(27) == QStringLiteral("FECHA BAUT."),
+              completeHeaders.value(27) == QStringLiteral("BAPT. DATE"),
               completeHeaders.value(27));
         check(QStringLiteral("columna Observacions al final"),
-              completeHeaders.value(44) == QStringLiteral("OBSERVACIONES"),
+              completeHeaders.value(44) == QStringLiteral("NOTES"),
               completeHeaders.value(44));
 
         // Exportació completa a Excel.
@@ -398,7 +411,7 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
               imported.value(QStringLiteral("message")).toString());
         check(QStringLiteral("importació actualitza sense duplicar"),
               imported.value(QStringLiteral("message")).toString().contains(
-                  QStringLiteral("3 actualizados")),
+                  QStringLiteral("3 updated")),
               imported.value(QStringLiteral("message")).toString());
         check(QStringLiteral("la base de dades manté 3 registres"),
               database::getAll().size() == 3,
@@ -430,7 +443,7 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
                   partialImport.value(QStringLiteral("ok")).toBool()
                       && partialImport.value(QStringLiteral("message"))
                              .toString()
-                             .contains(QStringLiteral("3 actualizados")),
+                             .contains(QStringLiteral("3 updated")),
                   partialImport.value(QStringLiteral("message")).toString());
             check(QStringLiteral("la reimportació no crea registres"),
                   database::getAll().size() == 3,
@@ -593,7 +606,7 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
           window->property("currentPage").toInt() == 8,
           QString::number(window->property("currentPage").toInt()));
     check(QStringLiteral("títol d'edició"),
-          backend.editTitle().startsWith(QStringLiteral("Editando:")),
+          backend.editTitle().startsWith(QStringLiteral("Editing: ")),
           backend.editTitle());
 
     QQuickItem* editForm = itemByName(content, QStringLiteral("editRecordForm"));
@@ -693,17 +706,83 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
         QMetaObject::invokeMethod(spanishButton, "clicked");
         app.processEvents();
 
-        check(QStringLiteral("idioma tornat a espanyol"),
+        check(QStringLiteral("idioma canviat a espanyol"),
               backend.language() == QStringLiteral("es"), backend.language());
         check(QStringLiteral("títol en espanyol"),
               homeTitle != nullptr
                   && homeTitle->property("text").toString()
-                         == QStringLiteral("FORMACIÓN CATÓLICA"),
+                         == QStringLiteral("Catholic Formation"),
               homeTitle ? homeTitle->property("text").toString()
                         : QStringLiteral("<sense títol>"));
         check(QStringLiteral("títol de finestra en espanyol"),
-              window->title() == QStringLiteral("FORMACIÓN CATÓLICA"),
+              window->title() == QStringLiteral("Catholic Formation"),
               window->title());
+        const QString qtCancelEs =
+            QCoreApplication::translate("QPlatformTheme", "Cancel");
+        check(QStringLiteral("traduccions de Qt carregades (es)"),
+              !qtCancelEs.isEmpty() && qtCancelEs != QStringLiteral("Cancel"),
+              qtCancelEs);
+        QObject* selectOptionsButton =
+            window->findChild<QObject*>(QStringLiteral("selectOptionsButton"));
+        check(QStringLiteral("botó desplegables en espanyol"),
+              selectOptionsButton != nullptr
+                  && selectOptionsButton->property("text").toString()
+                         == QStringLiteral("⌨ DESPLEGABLES"),
+              selectOptionsButton
+                  ? selectOptionsButton->property("text").toString()
+                  : QString());
+    }
+
+    QObject* englishButton =
+        window->findChild<QObject*>(QStringLiteral("languageEnButton"));
+    check(QStringLiteral("botó d'anglès existeix"), englishButton != nullptr);
+    if (englishButton != nullptr) {
+        QMetaObject::invokeMethod(englishButton, "clicked");
+        app.processEvents();
+
+        check(QStringLiteral("idioma tornat a anglès"),
+              backend.language() == QStringLiteral("en"), backend.language());
+        check(QStringLiteral("títol tornat a anglès"),
+              homeTitle != nullptr
+                  && homeTitle->property("text").toString()
+                         == QStringLiteral("Catholic Formation"),
+              homeTitle ? homeTitle->property("text").toString()
+                        : QStringLiteral("<sense títol>"));
+        check(QStringLiteral("títol de finestra en anglès"),
+              window->title() == QStringLiteral("Catholic Formation"),
+              window->title());
+        check(QStringLiteral("traduccions de Qt restablertes (en)"),
+              QCoreApplication::translate("QPlatformTheme", "Cancel")
+                  == QStringLiteral("Cancel"),
+              QCoreApplication::translate("QPlatformTheme", "Cancel"));
+        check(QStringLiteral("seccions tornades a anglès"),
+              sectionTitle(backend, 0) == QStringLiteral("📋 PERSONAL DATA"),
+              sectionTitle(backend, 0));
+        QObject* selectOptionsButton =
+            window->findChild<QObject*>(QStringLiteral("selectOptionsButton"));
+        QObject* aboutButton =
+            window->findChild<QObject*>(QStringLiteral("aboutButton"));
+        check(QStringLiteral("botons de configuració en anglès"),
+              selectOptionsButton != nullptr && aboutButton != nullptr
+                  && selectOptionsButton->property("text").toString()
+                         == QStringLiteral("⌨ DROPDOWNS")
+                  && aboutButton->property("text").toString()
+                         == QStringLiteral("ℹ ABOUT"),
+              selectOptionsButton
+                  ? selectOptionsButton->property("text").toString() + QStringLiteral(" / ")
+                        + (aboutButton ? aboutButton->property("text").toString() : QString())
+                  : QString());
+
+        QSettings stored;
+        check(QStringLiteral("anglès desat a la configuració"),
+              stored.value(QStringLiteral("language")).toString()
+                  == QStringLiteral("en"),
+              stored.value(QStringLiteral("language")).toString());
+
+        AppBackend reloaded;
+        check(QStringLiteral("anglès recuperat en reiniciar"),
+              reloaded.language() == QStringLiteral("en"),
+              reloaded.language());
     }
 
     // ---------- Desplegables configurables ----------
@@ -766,9 +845,9 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
         window->findChild<QObject*>(QStringLiteral("aboutDialog"));
     check(QStringLiteral("diàleg Acerca de existeix"), aboutDialog != nullptr);
     if (aboutDialog != nullptr) {
-        check(QStringLiteral("títol ACERCA DE"),
+        check(QStringLiteral("títol ABOUT"),
               aboutDialog->property("title").toString()
-                  == QStringLiteral("ACERCA DE"),
+                  == QStringLiteral("ABOUT"),
               aboutDialog->property("title").toString());
         QMetaObject::invokeMethod(aboutDialog, "open");
         app.processEvents();
@@ -806,6 +885,77 @@ void runChecks(QApplication& app, QQuickWindow* window, AppBackend& backend,
     }
 }
 
+void checkDatabaseLocationAndMigration(const QString& testDbPath)
+{
+    const QByteArray savedOverride = qgetenv("CATEQUESI_DB");
+    qunsetenv("CATEQUESI_DB");
+
+    QStandardPaths::setTestModeEnabled(true);
+    const QString dataDir = QDir::cleanPath(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+
+    auto cleanTestData = [](const QString& dirPath) {
+        if (!dirPath.contains(QStringLiteral(".qttest"))) {
+            return;
+        }
+        QDir(dirPath).removeRecursively();
+        const QString orgDir = QFileInfo(dirPath).absolutePath();
+        const QString shareDir = QFileInfo(orgDir).absolutePath();
+        const QString qttestDir = QFileInfo(shareDir).absolutePath();
+        QDir().rmdir(orgDir);
+        QDir().rmdir(shareDir);
+        if (qttestDir.endsWith(QStringLiteral(".qttest"))) {
+            QDir().rmdir(qttestDir);
+        }
+    };
+    cleanTestData(dataDir);
+
+    check(QStringLiteral("ruta BD en AppDataLocation"),
+          database::path() == dataDir + QStringLiteral("/catequesi.db"),
+          database::path());
+
+    const QString originalCwd = QDir::currentPath();
+    QTemporaryDir legacyDir;
+    const QString legacyDb = legacyDir.filePath(QStringLiteral("catequesi.db"));
+    auto writeBytes = [](const QString& path, const QByteArray& data) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly)
+            && file.write(data) == data.size();
+    };
+    auto readBytes = [](const QString& path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+
+    const bool legacyWritten = legacyDir.isValid()
+        && writeBytes(legacyDb, QByteArrayLiteral("legacy-db-payload"));
+    const bool appDbAbsent = !QFileInfo::exists(
+        QCoreApplication::applicationDirPath() + QStringLiteral("/catequesi.db"));
+    QDir::setCurrent(legacyDir.path());
+    const QString migrated = database::path();
+    QDir::setCurrent(originalCwd);
+
+    check(QStringLiteral("migració des de ubicació antiga"),
+          legacyWritten && appDbAbsent
+              && migrated == dataDir + QStringLiteral("/catequesi.db")
+              && readBytes(migrated) == QByteArrayLiteral("legacy-db-payload"),
+          migrated);
+    check(QStringLiteral("l'original no s'esborra en migrar"),
+          QFileInfo::exists(legacyDb)
+              && readBytes(legacyDb) == QByteArrayLiteral("legacy-db-payload"));
+
+    writeBytes(legacyDb, QByteArrayLiteral("legacy-db-changed"));
+    database::path();
+    check(QStringLiteral("no sobreescriu una BD ja migrada"),
+          readBytes(migrated) == QByteArrayLiteral("legacy-db-payload"));
+
+    cleanTestData(dataDir);
+    QStandardPaths::setTestModeEnabled(false);
+    qputenv("CATEQUESI_DB", savedOverride);
+    check(QStringLiteral("CATEQUESI_DB té prioritat"),
+          database::path() == testDbPath, database::path());
+}
+
 }  // namespace
 
 int main(int argc, char* argv[])
@@ -828,7 +978,10 @@ int main(int argc, char* argv[])
                        tempDir.path());
 
     QApplication app(argc, argv);
+    QCoreApplication::setApplicationVersion(QStringLiteral(CATHOLIC_FORMATION_VERSION));
     QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    checkDatabaseLocationAndMigration(dbPath);
 
     try {
         database::init();

@@ -289,7 +289,6 @@ bool extractEntry(const QByteArray& archive, const QString& entryName,
 
         const quint16 method = read16(archive, position + 10);
         const quint32 compressedSize = read32(archive, position + 20);
-        const quint32 uncompressedSize = read32(archive, position + 24);
         const quint16 nameSize = read16(archive, position + 28);
         const quint16 extraSize = read16(archive, position + 30);
         const quint16 commentSize = read16(archive, position + 32);

@@ -34,10 +34,19 @@ Dialog {
             spacing: 10
 
             AppButton {
+                objectName: "languageEnButton"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 42
+                text: "English"
+                variant: backend.language === "en" ? "primary" : "secondary"
+                onClicked: backend.language = "en"
+            }
+
+            AppButton {
                 objectName: "languageEsButton"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
-                text: backend.tr(backend.language, "Espanyol")
+                text: "Español"
                 variant: backend.language === "es" ? "primary" : "secondary"
                 onClicked: backend.language = "es"
             }
@@ -46,7 +55,7 @@ Dialog {
                 objectName: "languageCaButton"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
-                text: backend.tr(backend.language, "Català")
+                text: "Català"
                 variant: backend.language === "ca" ? "primary" : "secondary"
                 onClicked: backend.language = "ca"
             }
@@ -108,7 +117,7 @@ Dialog {
 
             Label {
                 Layout.fillWidth: true
-                text: backend.tr(backend.language, "Versió 1.0")
+                text: backend.tr(backend.language, "Versió %1").arg(backend.version)
                 color: Theme.textMuted
                 font.pointSize: 9
             }

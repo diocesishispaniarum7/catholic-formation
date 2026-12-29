@@ -10,10 +10,12 @@ namespace database {
 ///
 /// Ordre de cerca:
 ///   1. Variable d'entorn CATEQUESI_DB (útil per a proves o perfils).
-///   2. catequesi.db al costat de l'executable (desplegament portable).
-///   3. catequesi.db al directori de treball (execució des de l'arrel
-///      del projecte amb el binari a build/).
-///   4. catequesi.db al costat de l'executable (es crearà de nou).
+///   2. Carpeta de dades de l'usuari (QStandardPaths::AppDataLocation), per
+///      exemple ~/.local/share/CatholicFormation/catholic-formation/catequesi.db
+///      o %APPDATA%\CatholicFormation\catholic-formation\catequesi.db.
+///      Si no existeix, es migra (copia) la base de dades d'ubicacions antigues
+///      (costat de l'executable, carpeta d'instal·lació o directori de treball)
+///      sense esborrar l'original.
 QString path();
 
 /// Crea la taula `people` si no existeix.

@@ -1,92 +1,118 @@
 #!/usr/bin/env bash
-# Construye un AppImage de Formación católica (Linux x86_64).
-# Requiere: cmake, g++, Qt 6 (Core/Gui/Widgets/Qml/Quick/QuickControls2/Sql/QuickDialogs2/PrintSupport),
-# curl y FUSE (o APPIMAGE_EXTRACT_AND_RUN=1).
+# Construye el AppImage de Catholic Formation (Linux x86_64) en dist/.
+# Todos los archivos temporales se generan dentro de build/appimage (guía §11).
+# Requiere: cmake, compilador C++17, Qt 6, curl, strip y patchelf
+# (o FUSE / APPIMAGE_EXTRACT_AND_RUN=1 para ejecutar AppImages).
 set -euo pipefail
 
-RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="$(sed -n 's/^project(.* VERSION \([0-9][0-9.]*\).*/\1/p' "${RAIZ}/CMakeLists.txt" | head -n1)"
-VERSION="${VERSION:-1.0.0}"
-TRABAJO="$RAIZ/build-appimage"
-APPDIR="$TRABAJO/AppDir"
-DIST_DIR="$RAIZ/dist"
-SALIDA="$DIST_DIR/catholic-formation-${VERSION}-x86_64.AppImage"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERSION="$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\+\([0-9][0-9.]*\).*/\1/p' "${ROOT}/CMakeLists.txt" | head -n1)"
+VERSION="${VERSION:-2.0.0}"
 
-mkdir -p "$TRABAJO"
+WORK="$ROOT/build/appimage"
+BUILD_DIR="$WORK/build"
+APPDIR="$WORK/AppDir"
+DIST_DIR="$ROOT/dist"
+OUTPUT="$DIST_DIR/catholic-formation-${VERSION}-x86_64.AppImage"
 
-echo "==> 1/6 Configurando y compilando"
-cmake -S "$RAIZ" -B "$TRABAJO/build" \
+mkdir -p "$WORK" "$DIST_DIR"
+
+echo "==> 1/5 Configurando y compilando (Release)"
+cmake -S "$ROOT" -B "$BUILD_DIR" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr
-cmake --build "$TRABAJO/build" -j"$(nproc)"
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=OFF
+cmake --build "$BUILD_DIR" --parallel "$(nproc)"
 
-echo "==> 2/6 Preparando AppDir"
+echo "==> 2/5 Preparando AppDir"
 rm -rf "$APPDIR"
-DESTDIR="$APPDIR" cmake --install "$TRABAJO/build"
+DESTDIR="$APPDIR" cmake --install "$BUILD_DIR"
 
-install -Dm644 "$RAIZ/packaging/catholic-formation.desktop" \
-    "$APPDIR/usr/share/applications/catholic-formation.desktop"
-install -Dm644 "$RAIZ/assets/programa_icon.png" \
-    "$APPDIR/usr/share/icons/hicolor/256x256/apps/catholic-formation.png"
+DESKTOP_FILE="$APPDIR/usr/share/applications/catholic-formation.desktop"
+ICON_FILE="$APPDIR/usr/share/icons/hicolor/256x256/apps/catholic-formation.png"
 
-echo "==> 3/6 Descargando herramientas (si falta alguna)"
-descargar() {
-    local destino="$1" url="$2"
-    if [[ ! -x "$destino" ]]; then
-        echo "    descargando $(basename "$destino")…"
-        curl -fL --retry 3 -o "$destino" "$url"
-        chmod +x "$destino"
+echo "==> 3/5 Descargando herramientas AppImage (si faltan)"
+download() {
+    local dest="$1" url="$2"
+    if [[ ! -x "$dest" ]]; then
+        echo "    descargando $(basename "$dest")…"
+        curl -fL --retry 3 -o "$dest" "$url"
+        chmod +x "$dest"
     fi
 }
 
-export APPIMAGE_EXTRACT_AND_RUN=1   # funciona también sin FUSE
-descargar "$TRABAJO/linuxdeploy" \
+export APPIMAGE_EXTRACT_AND_RUN=1
+download "$WORK/linuxdeploy" \
     "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
-descargar "$TRABAJO/linuxdeploy-plugin-qt.AppImage" \
+download "$WORK/linuxdeploy-plugin-qt.AppImage" \
     "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
-rm -f "$TRABAJO/linuxdeploy-plugin-qt"
-descargar "$TRABAJO/appimagetool" \
+download "$WORK/appimagetool" \
     "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
 
-echo "==> 4/6 Parcheando el plugin de Qt"
-# El plugin trae un 'strip' antiguo que no entiende los ELF recientes
-# (sección .relr.dyn de binutils nuevos). Se sustituye por el del sistema.
-rm -rf "$TRABAJO/squashfs-root"
-(
-    cd "$TRABAJO"
-    APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeploy-plugin-qt.AppImage --appimage-extract >/dev/null
-)
-cat > "$TRABAJO/squashfs-root/usr/bin/strip" <<'WRAPPER'
-#!/bin/sh
-exec /usr/bin/strip "$@"
-WRAPPER
-chmod +x "$TRABAJO/squashfs-root/usr/bin/strip"
-
-echo "==> 5/6 Empaquetando bibliotecas y recursos de Qt"
-"$TRABAJO/linuxdeploy" --appdir "$APPDIR"
-
-export PATH="$TRABAJO/squashfs-root/usr/bin:$PATH"
-export LD_LIBRARY_PATH="$TRABAJO/squashfs-root/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export QML_SOURCES_PATHS="$RAIZ/src/qml"
+echo "==> 4/5 Desplegando Qt y módulos QML"
+# El plugin de Qt incluye un 'strip' antiguo que no reconoce secciones
+# .relr.dyn de toolchains modernos; NO_STRIP es una opción oficial del plugin.
+export NO_STRIP=1
+export APPIMAGE_EXTRACT_AND_RUN=1
+export QML_SOURCES_PATHS="$ROOT/src/qml"
 export EXTRA_PLATFORM_PLUGINS="libqoffscreen.so;libqminimal.so"
-"$TRABAJO/squashfs-root/usr/bin/linuxdeploy-plugin-qt" --appdir "$APPDIR"
+# Evitar que linuxdeploy ejecute binarios/plugins encontrados en un squashfs-root previo.
+rm -rf "$WORK/squashfs-root"
 
-# La interfaz QML está incrustada en recursos, pero los módulos de Qt deben
-# estar disponibles en el AppDir para que funcionen en otros equipos.
+"$WORK/linuxdeploy" \
+    --appdir "$APPDIR" \
+    --executable "$APPDIR/usr/bin/catholic-formation" \
+    --desktop-file "$DESKTOP_FILE" \
+    --icon-file "$ICON_FILE" \
+    --plugin qt
+
+# Verificar que los imports QML se resuelven dentro de la propia AppDir
+# (no contra /usr/lib64/qt6/qml del equipo que construye).
 QMAKE_BIN="$(command -v qmake6 || command -v qmake-qt6 || command -v qmake)"
-mkdir -p "$APPDIR/usr/qml"
-for modulo in QtQuick QtQml QtCore QML Qt; do
-    if [ -d "$("$QMAKE_BIN" -query QT_INSTALL_QML)/$modulo" ]; then
-        cp -a "$("$QMAKE_BIN" -query QT_INSTALL_QML)/$modulo" "$APPDIR/usr/qml/"
-    fi
-done
+QT_LIBEXECS="$("$QMAKE_BIN" -query QT_HOST_LIBEXECS 2>/dev/null || true)"
+if [[ -z "$QT_LIBEXECS" || ! -d "$QT_LIBEXECS" ]]; then
+    QT_LIBEXECS="$("$QMAKE_BIN" -query QT_INSTALL_LIBEXECS)"
+fi
+IMPORT_SCANNER="$QT_LIBEXECS/qmlimportscanner"
+if [[ -x "$IMPORT_SCANNER" ]]; then
+    python3 - "$IMPORT_SCANNER" "$APPDIR" <<'PY'
+import json
+import os
+import subprocess
+import sys
 
-"$TRABAJO/linuxdeploy" --appdir "$APPDIR"
+scanner, appdir = sys.argv[1], sys.argv[2]
+qml_dir = os.path.join(appdir, "usr", "qml")
+out = subprocess.check_output(
+    [scanner, "-rootPath", os.path.join(appdir, "usr"), "-importPath", qml_dir],
+    text=True,
+)
+# qmlimportscanner puede mezclar líneas de diagnóstico antes/del JSON.
+start = out.find("[")
+data = json.loads(out[start:]) if start >= 0 else []
+missing = []
+for entry in data:
+    for imp in entry.get("imports", []):
+        name = imp.get("name", "")
+        if not name or name.startswith("."):
+            continue
+        rel = name.replace(".", "/")
+        if not (os.path.isdir(os.path.join(qml_dir, rel))
+                or os.path.isfile(os.path.join(qml_dir, name + ".qml"))
+                or os.path.isdir(os.path.join(appdir, "usr", "qml", rel))):
+            missing.append((entry.get("uri", "?"), name))
+if missing:
+    for uri, name in sorted(set(missing)):
+        print(f"ERROR: módulo QML no incluido en AppDir: {name} (usado en {uri})", file=sys.stderr)
+    sys.exit(1)
+print(f"Verificación QML OK ({len(data)} componentes escaneados).")
+PY
+fi
 
-echo "==> 6/6 Generando AppImage"
-mkdir -p "$DIST_DIR"
-"$TRABAJO/appimagetool" "$APPDIR" "$SALIDA"
-chmod +x "$SALIDA"
+echo "==> 5/5 Generando AppImage"
+ARCH=x86_64 "$WORK/appimagetool" "$APPDIR" "$OUTPUT"
+chmod +x "$OUTPUT"
 
 echo
-echo "Listo: $SALIDA"
+echo "AppImage generado: $OUTPUT"
+ls -lh "$OUTPUT"

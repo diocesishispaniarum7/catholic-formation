@@ -7,6 +7,7 @@
 #include <QVariantMap>
 #include <QVector>
 
+#include "i18n.h"
 #include "tablesconfig.h"
 
 /// Model d'una taula de consulta (una pestanya).
@@ -65,6 +66,6 @@ private:
     QVector<FilterDef> m_filters;
     QHash<QString, QString> m_filterValues;
     QString m_search;
-    QString m_language = QStringLiteral("ca");
+    QString m_language = i18n::defaultLanguage();
     QVector<Row> m_rows;
 };

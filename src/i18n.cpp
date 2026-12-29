@@ -1,6 +1,11 @@
 #include "i18n.h"
 
+#include <QCoreApplication>
+#include <QDir>
 #include <QHash>
+#include <QLibraryInfo>
+#include <QTranslator>
+#include <QVector>
 
 namespace i18n {
 namespace {
@@ -8,21 +13,21 @@ namespace {
 const QHash<QString, QString>& spanish()
 {
     static const QHash<QString, QString> translations = {
-        // Aplicació i navegació
-        {QStringLiteral("FORMACIÓ CATÒLICA"), QStringLiteral("FORMACIÓN CATÓLICA")},
-        {QStringLiteral("⛪ FORMACIÓ CATÒLICA"), QStringLiteral("⛪ FORMACIÓN CATÓLICA")},
+        {QStringLiteral("No s'ha pogut obrir la base de dades:"),
+         QStringLiteral("No se ha podido abrir la base de datos:")},
+        {QStringLiteral("FORMACIÓ CATÒLICA"), QStringLiteral("Catholic Formation")},
+        {QStringLiteral("⛪ FORMACIÓ CATÒLICA"), QStringLiteral("⛪ Catholic Formation")},
         {QStringLiteral("VISTES DEL PROGRAMA"), QStringLiteral("VISTAS DEL PROGRAMA")},
         {QStringLiteral("FORMULARI INSCRIPCIÓ DE DADES"),
          QStringLiteral("FORMULARIO INSCRIPCIÓN DE DATOS")},
-        {QStringLiteral("BASE DE DADES COMPLETA"),
-         QStringLiteral("BASE DE DATOS COMPLETA")},
-        {QStringLiteral("🗂️ Base de dades completa"),
-         QStringLiteral("🗂️ Base de datos completa")},
+        {QStringLiteral("BASE DE DADES COMPLETA"), QStringLiteral("BASE DE DATOS COMPLETA")},
+        {QStringLiteral("🗂️ Base de dades completa"), QStringLiteral("🗂️ Base de datos completa")},
         {QStringLiteral("DADES PERSONALS"), QStringLiteral("DATOS PERSONALES")},
         {QStringLiteral("DADES FAMILIARS"), QStringLiteral("DATOS FAMILIARES")},
         {QStringLiteral("DADES ESCOLARS"), QStringLiteral("DATOS ESCOLARES")},
         {QStringLiteral("DADES PARROQUIALS"), QStringLiteral("DATOS PARROQUIALES")},
-        {QStringLiteral("INSCRIPCIÓ A LA CATEQUESI"), QStringLiteral("INSCRIPCIÓN A LA CATEQUESIS")},
+        {QStringLiteral("INSCRIPCIÓ A LA CATEQUESI"),
+         QStringLiteral("INSCRIPCIÓN A LA CATEQUESIS")},
         {QStringLiteral("ACTUALITZACIÓ DE DADES"), QStringLiteral("ACTUALIZACIÓN DE DATOS")},
         {QStringLiteral("CONFIGURACIÓ"), QStringLiteral("CONFIGURACIÓN")},
         {QStringLiteral("⚙ CONFIGURACIÓ"), QStringLiteral("⚙ CONFIGURACIÓN")},
@@ -42,17 +47,12 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("Llengua"), QStringLiteral("Idioma")},
         {QStringLiteral("Espanyol"), QStringLiteral("Español")},
         {QStringLiteral("Català"), QStringLiteral("Catalán")},
-        {QStringLiteral("Versió 1.0"), QStringLiteral("Versión 1.0")},
-
-        // Seccions del formulari
         {QStringLiteral("📋 DADES PERSONALS"), QStringLiteral("📋 DATOS PERSONALES")},
         {QStringLiteral("👨‍👩‍👧 DADES FAMILIARS"), QStringLiteral("👨‍👩‍👧 DATOS FAMILIARES")},
         {QStringLiteral("🏫 DADES ESCOLARS"), QStringLiteral("🏫 DATOS ESCOLARES")},
         {QStringLiteral("✝️ DADES PARROQUIALS"), QStringLiteral("✝️ DATOS PARROQUIALES")},
         {QStringLiteral("📋 INSCRIPCIÓ A LA CATEQUESI"),
          QStringLiteral("📋 INSCRIPCIÓN A LA CATEQUESIS")},
-
-        // Etiquetes dels camps
         {QStringLiteral("Codi"), QStringLiteral("Código")},
         {QStringLiteral("Nom"), QStringLiteral("Nombre")},
         {QStringLiteral("Cognoms"), QStringLiteral("Apellidos")},
@@ -91,14 +91,13 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("Dat. bapt. Foli"), QStringLiteral("Dat. baut. Folio")},
         {QStringLiteral("Dat. bapt. Número"), QStringLiteral("Dat. baut. Número")},
         {QStringLiteral("Lloc 1a Comunió"), QStringLiteral("Lugar 1.ª Comunión")},
-        {QStringLiteral("Data Comunió (dd/mm/aaaa)"), QStringLiteral("Fecha Comunión (dd/mm/aaaa)")},
+        {QStringLiteral("Data Comunió (dd/mm/aaaa)"),
+         QStringLiteral("Fecha Comunión (dd/mm/aaaa)")},
         {QStringLiteral("Catequesi de"), QStringLiteral("Catequesis de")},
         {QStringLiteral("Curs catequesi"), QStringLiteral("Curso catequesis")},
         {QStringLiteral("Dia"), QStringLiteral("Día")},
         {QStringLiteral("Hora catequesi"), QStringLiteral("Hora de catequesis")},
         {QStringLiteral("Pagat"), QStringLiteral("Pagado")},
-
-        // Capçaleres de la vista completa (pestanya DADES del model)
         {QStringLiteral("NOM"), QStringLiteral("NOMBRE")},
         {QStringLiteral("COGNOMS"), QStringLiteral("APELLIDOS")},
         {QStringLiteral("CARRER"), QStringLiteral("CALLE")},
@@ -131,8 +130,7 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("TOM"), QStringLiteral("TOMO")},
         {QStringLiteral("FOLI"), QStringLiteral("FOLIO")},
         {QStringLiteral("NÚMERO"), QStringLiteral("NÚMERO")},
-        {QStringLiteral("LLOC DE LA 1A COMUNIÓ"),
-         QStringLiteral("LUGAR DE LA 1.ª COMUNIÓN")},
+        {QStringLiteral("LLOC DE LA 1A COMUNIÓ"), QStringLiteral("LUGAR DE LA 1.ª COMUNIÓN")},
         {QStringLiteral("ANY COM."), QStringLiteral("AÑO COM.")},
         {QStringLiteral("DIA 1A COMUNIÓ"), QStringLiteral("DÍA 1.ª COMUNIÓN")},
         {QStringLiteral("HORA 1A COMUNIÓ"), QStringLiteral("HORA 1.ª COMUNIÓN")},
@@ -144,8 +142,6 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("CATEQUISTA"), QStringLiteral("CATEQUISTA")},
         {QStringLiteral("AULA"), QStringLiteral("AULA")},
         {QStringLiteral("OBSERVACIONS"), QStringLiteral("OBSERVACIONES")},
-
-        // Opcions dels desplegables
         {QStringLiteral("Canònic"), QStringLiteral("Canónico")},
         {QStringLiteral("Parella de fet"), QStringLiteral("Pareja de hecho")},
         {QStringLiteral("No casats"), QStringLiteral("No casados")},
@@ -168,8 +164,6 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("INFANTS"), QStringLiteral("INFANTES")},
         {QStringLiteral("ADOLESCENTS"), QStringLiteral("ADOLESCENTES")},
         {QStringLiteral("JOVES"), QStringLiteral("JÓVENES")},
-
-        // Pestanyes i columnes
         {QStringLiteral("👤 Personals"), QStringLiteral("👤 Personales")},
         {QStringLiteral("👨‍👩‍👧 Familiars"), QStringLiteral("👨‍👩‍👧 Familiares")},
         {QStringLiteral("🏫 Escolars"), QStringLiteral("🏫 Escolares")},
@@ -192,8 +186,6 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("Dia 1a Comunió"), QStringLiteral("Día 1.ª Comunión")},
         {QStringLiteral("Data Comunió"), QStringLiteral("Fecha Comunión")},
         {QStringLiteral("Catequesi"), QStringLiteral("Catequesis")},
-
-        // Filtres
         {QStringLiteral("Tots els nivells"), QStringLiteral("Todos los niveles")},
         {QStringLiteral("Tots els cursos"), QStringLiteral("Todos los cursos")},
         {QStringLiteral("Curs 1"), QStringLiteral("Curso 1")},
@@ -214,8 +206,6 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("Diumenge"), QStringLiteral("Domingo")},
         {QStringLiteral("Pagament: tots"), QStringLiteral("Pago: todos")},
         {QStringLiteral("Pendent"), QStringLiteral("Pendiente")},
-
-        // Taules i accions
         {QStringLiteral("Cercar per nom, cognoms o codi…"),
          QStringLiteral("Buscar por nombre, apellidos o código…")},
         {QStringLiteral("🔍 Cercar"), QStringLiteral("🔍 Buscar")},
@@ -237,8 +227,6 @@ const QHash<QString, QString>& spanish()
          QStringLiteral("¿Seguro que quieres eliminar este registro?")},
         {QStringLiteral("Aquesta acció no es pot desfer."),
          QStringLiteral("Esta acción no se puede deshacer.")},
-
-        // Excel
         {QStringLiteral("Importar Excel"), QStringLiteral("Importar Excel")},
         {QStringLiteral("Exportar Excel"), QStringLiteral("Exportar Excel")},
         {QStringLiteral("📥 Importar Excel"), QStringLiteral("📥 Importar Excel")},
@@ -247,17 +235,14 @@ const QHash<QString, QString>& spanish()
          QStringLiteral("Seleccione un archivo Excel para importar")},
         {QStringLiteral("Selecciona on desar el fitxer Excel"),
          QStringLiteral("Seleccione dónde guardar el archivo Excel")},
-        {QStringLiteral("Fitxers Excel (*.xlsx)"),
-         QStringLiteral("Archivos Excel (*.xlsx)")},
+        {QStringLiteral("Fitxers Excel (*.xlsx)"), QStringLiteral("Archivos Excel (*.xlsx)")},
         {QStringLiteral("Selecciona on desar el formulari en PDF"),
          QStringLiteral("Seleccione dónde guardar el formulario en PDF")},
-        {QStringLiteral("Fitxers PDF (*.pdf)"),
-         QStringLiteral("Archivos PDF (*.pdf)")},
+        {QStringLiteral("Fitxers PDF (*.pdf)"), QStringLiteral("Archivos PDF (*.pdf)")},
         {QStringLiteral("📄 Exportar PDF"), QStringLiteral("📄 Exportar PDF")},
         {QStringLiteral("🖨️ Imprimir A4"), QStringLiteral("🖨️ Imprimir A4")},
         {QStringLiteral("Imprimir formulari"), QStringLiteral("Imprimir formulario")},
-        {QStringLiteral("⚠️ Impressió cancel·lada."),
-         QStringLiteral("⚠️ Impresión cancelada.")},
+        {QStringLiteral("⚠️ Impressió cancel·lada."), QStringLiteral("⚠️ Impresión cancelada.")},
         {QStringLiteral("✅ Formulari enviat a la impressora."),
          QStringLiteral("✅ Formulario enviado a la impresora.")},
         {QStringLiteral("✅ PDF generat correctament: %1"),
@@ -265,22 +250,17 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("Dades"), QStringLiteral("Datos")},
         {QStringLiteral("✅ Exportació completada (%1 registres): %2"),
          QStringLiteral("✅ Exportación completada (%1 registros): %2")},
-        {QStringLiteral("❌ No s'ha pogut exportar: "),
-         QStringLiteral("❌ No se pudo exportar: ")},
-        {QStringLiteral("❌ No s'ha pogut importar: "),
-         QStringLiteral("❌ No se pudo importar: ")},
+        {QStringLiteral("❌ No s'ha pogut exportar: "), QStringLiteral("❌ No se pudo exportar: ")},
+        {QStringLiteral("❌ No s'ha pogut importar: "), QStringLiteral("❌ No se pudo importar: ")},
         {QStringLiteral("❌ Cap columna reconeguda al fitxer Excel."),
          QStringLiteral("❌ Ninguna columna reconocida en el archivo Excel.")},
         {QStringLiteral("⚠️ El fitxer no conté cap fila de dades vàlida."),
          QStringLiteral("⚠️ El archivo no contiene ninguna fila de datos válida.")},
         {QStringLiteral("✅ Importació completada: %1 creats, %2 actualitzats, %3 omesos."),
          QStringLiteral("✅ Importación completada: %1 creados, %2 actualizados, %3 omitidos.")},
-        {QStringLiteral("⚠️ Vista desconeguda."),
-         QStringLiteral("⚠️ Vista desconocida.")},
+        {QStringLiteral("⚠️ Vista desconeguda."), QStringLiteral("⚠️ Vista desconocida.")},
         {QStringLiteral("⚠️ No s'ha indicat cap fitxer."),
          QStringLiteral("⚠️ No se ha indicado ningún archivo.")},
-
-        // Configuració dels desplegables
         {QStringLiteral("Configuració dels desplegables"),
          QStringLiteral("Configuración de los desplegables")},
         {QStringLiteral("Tria un camp del formulari i edita'n les opcions."),
@@ -288,8 +268,7 @@ const QHash<QString, QString>& spanish()
         {QStringLiteral("Desplegables"), QStringLiteral("Desplegables")},
         {QStringLiteral("Personalitzat"), QStringLiteral("Personalizado")},
         {QStringLiteral("Per defecte"), QStringLiteral("Por defecto")},
-        {QStringLiteral("Opcions del desplegable"),
-         QStringLiteral("Opciones del desplegable")},
+        {QStringLiteral("Opcions del desplegable"), QStringLiteral("Opciones del desplegable")},
         {QStringLiteral("Afegeix opció"), QStringLiteral("Añadir opción")},
         {QStringLiteral("Desar opcions"), QStringLiteral("Guardar opciones")},
         {QStringLiteral("Restaura valors per defecte"),
@@ -304,8 +283,6 @@ const QHash<QString, QString>& spanish()
          QStringLiteral("✅ Opciones guardadas correctamente.")},
         {QStringLiteral("✅ S'han restaurat les opcions per defecte."),
          QStringLiteral("✅ Se han restaurado las opciones por defecto.")},
-
-        // Acerca de
         {QStringLiteral("ACERCA DE"), QStringLiteral("ACERCA DE")},
         {QStringLiteral("ℹ Acerca de"), QStringLiteral("ℹ Acerca de")},
         {QStringLiteral("Versió, tecnologies utilitzades i condicions d'ús."),
@@ -314,15 +291,12 @@ const QHash<QString, QString>& spanish()
          QStringLiteral("Programa gratuito · Sin garantía · Uso bajo tu responsabilidad")},
         {QStringLiteral("Aplicació d'escriptori per a la gestió de les dades de catequesi d'una parròquia."),
          QStringLiteral("Aplicación de escritorio para la gestión de los datos de catequesis de una parroquia.")},
-        {QStringLiteral("Versió %1 · © %2 %3"),
-         QStringLiteral("Versión %1 · © %2 %3")},
+        {QStringLiteral("Versió %1 · © %2 %3"), QStringLiteral("Versión %1 · © %2 %3")},
         {QStringLiteral("TECNOLOGIA"), QStringLiteral("TECNOLOGÍA")},
         {QStringLiteral("La interfície es construeix amb QML sobre Qt Quick i la lògica amb C++ i el framework Qt."),
          QStringLiteral("La interfaz se construye con QML sobre Qt Quick y la lógica con C++ y el framework Qt.")},
-        {QStringLiteral("Documentació de QML"),
-         QStringLiteral("Documentación de QML")},
-        {QStringLiteral("Lloc web de Qt"),
-         QStringLiteral("Sitio web de Qt")},
+        {QStringLiteral("Documentació de QML"), QStringLiteral("Documentación de QML")},
+        {QStringLiteral("Lloc web de Qt"), QStringLiteral("Sitio web de Qt")},
         {QStringLiteral("Qt és una marca de The Qt Company Ltd. Aquest programa és independent i no està afiliat a The Qt Company."),
          QStringLiteral("Qt es una marca de The Qt Company Ltd. Este programa es independiente y no está afiliado a The Qt Company.")},
         {QStringLiteral("DESENVOLUPADOR"), QStringLiteral("DESARROLLADOR")},
@@ -331,15 +305,13 @@ const QHash<QString, QString>& spanish()
          QStringLiteral("PROGRAMA GRATUITO · SIN GARANTÍA")},
         {QStringLiteral("El programa s'ofereix tal com és, sense garantia de cap tipus. L'autor no es fa responsable de fallades, pèrdues de dades o danys derivats del seu ús. L'ús del programa és responsabilitat exclusiva de l'usuari."),
          QStringLiteral("El programa se ofrece tal cual, sin garantía de ningún tipo. El autor no se hace responsable de fallos, pérdidas de datos o daños derivados de su uso. El uso del programa es responsabilidad exclusiva del usuario.")},
-        {QStringLiteral("Dades desades a: %1"),
-         QStringLiteral("Datos guardados en: %1")},
+        {QStringLiteral("Dades desades a: %1"), QStringLiteral("Datos guardados en: %1")},
         {QStringLiteral("Base de dades SQLite del programa."),
          QStringLiteral("Base de datos SQLite del programa.")},
         {QStringLiteral("TANCAR"), QStringLiteral("CERRAR")},
-
-        // Missatges del backend
         {QStringLiteral("Editant: "), QStringLiteral("Editando: ")},
-        {QStringLiteral("Cap registre seleccionat"), QStringLiteral("Ningún registro seleccionado")},
+        {QStringLiteral("Cap registre seleccionat"),
+         QStringLiteral("Ningún registro seleccionado")},
         {QStringLiteral("Registre #%1"), QStringLiteral("Registro #%1")},
         {QStringLiteral("⚠️ Cal indicar com a mínim el nom o els cognoms."),
          QStringLiteral("⚠️ Debe indicar al menos el nombre o los apellidos.")},
@@ -352,8 +324,437 @@ const QHash<QString, QString>& spanish()
          QStringLiteral("✅ ¡Registro actualizado correctamente!")},
         {QStringLiteral("✅ Registre eliminat correctament."),
          QStringLiteral("✅ Registro eliminado correctamente.")},
-        {QStringLiteral("❌ No s'ha pogut eliminar: "),
-         QStringLiteral("❌ No se pudo eliminar: ")},
+        {QStringLiteral("❌ No s'ha pogut eliminar: "), QStringLiteral("❌ No se pudo eliminar: ")},
+
+        // Cadenas adicionales y errores de hojas de cálculo
+        {QStringLiteral("Tutor"), QStringLiteral("Tutor")},
+        {QStringLiteral("Tel. Tutor"), QStringLiteral("Tel. tutor")},
+        {QStringLiteral("Mail"), QStringLiteral("Email")},
+        {QStringLiteral("Hora"), QStringLiteral("Hora")},
+        {QStringLiteral("Partida"), QStringLiteral("Partida")},
+        {QStringLiteral("Número"), QStringLiteral("Número")},
+        {QStringLiteral("Sí"), QStringLiteral("Sí")},
+        {QStringLiteral("No"), QStringLiteral("No")},
+        {QStringLiteral("SÍ"), QStringLiteral("Sí")},
+        {QStringLiteral("NO"), QStringLiteral("No")},
+        {QStringLiteral("ℹ ACERCA DE"), QStringLiteral("ℹ ACERCA DE")},
+        {QStringLiteral("⌨ DESPLEGABLES"), QStringLiteral("⌨ DESPLEGABLES")},
+        {QStringLiteral("➕ Afegeix opció"), QStringLiteral("➕ Añadir opción")},
+        {QStringLiteral("💾 Desar opcions"), QStringLiteral("💾 Guardar opciones")},
+        {QStringLiteral("↺ Restaura valors per defecte"),
+         QStringLiteral("↺ Restaurar valores por defecto")},
+        {QStringLiteral("Versió %1"), QStringLiteral("Versión %1")},
+        {QStringLiteral("Anglès"), QStringLiteral("Inglés")},
+        {QStringLiteral("No s'ha pogut inicialitzar zlib."),
+         QStringLiteral("No se pudo inicializar zlib.")},
+        {QStringLiteral("El fitxer XLSX conté dades comprimides no vàlides."),
+         QStringLiteral("El archivo XLSX contiene datos comprimidos no válidos.")},
+        {QStringLiteral("El fitxer és massa petit per ser un XLSX."),
+         QStringLiteral("El archivo es demasiado pequeño para ser un archivo XLSX.")},
+        {QStringLiteral("El fitxer no és un ZIP/XLSX vàlid."),
+         QStringLiteral("El archivo no es un archivo ZIP/XLSX válido.")},
+        {QStringLiteral("El directori del fitxer XLSX és incorrecte."),
+         QStringLiteral("El directorio del archivo XLSX no es correcto.")},
+        {QStringLiteral("Una entrada del fitxer XLSX és incorrecta."),
+         QStringLiteral("Una entrada del archivo XLSX no es correcta.")},
+        {QStringLiteral("Mètode de compressió XLSX no suportat."),
+         QStringLiteral("Método de compresión XLSX no compatible.")},
+        {QStringLiteral("No s'ha trobat el full de càlcul dins del fitxer."),
+         QStringLiteral("No se ha encontrado la hoja de cálculo dentro del archivo.")},
+        {QStringLiteral("No s'ha pogut obrir el fitxer: "),
+         QStringLiteral("No se pudo abrir el archivo: ")},
+        {QStringLiteral("El fitxer no és un XLSX vàlid."),
+         QStringLiteral("El archivo no es un archivo XLSX válido.")},
+        {QStringLiteral("El fitxer no conté cap full de càlcul."),
+         QStringLiteral("El archivo no contiene ninguna hoja de cálculo.")},
+        {QStringLiteral("El full de càlcul és buit."),
+         QStringLiteral("La hoja de cálculo está vacía.")},
+        {QStringLiteral("El full de càlcul no té capçaleres."),
+         QStringLiteral("La hoja de cálculo no tiene encabezados.")},
+
+    };
+    return translations;
+}
+
+const QHash<QString, QString>& english()
+{
+    static const QHash<QString, QString> translations = {
+        // Application and navigation
+        {QStringLiteral("No s'ha pogut obrir la base de dades:"),
+         QStringLiteral("The database could not be opened:")},
+        {QStringLiteral("FORMACIÓ CATÒLICA"), QStringLiteral("Catholic Formation")},
+        {QStringLiteral("⛪ FORMACIÓ CATÒLICA"), QStringLiteral("⛪ Catholic Formation")},
+        {QStringLiteral("VISTES DEL PROGRAMA"), QStringLiteral("PROGRAM VIEWS")},
+        {QStringLiteral("FORMULARI INSCRIPCIÓ DE DADES"), QStringLiteral("DATA REGISTRATION FORM")},
+        {QStringLiteral("BASE DE DADES COMPLETA"), QStringLiteral("COMPLETE DATABASE")},
+        {QStringLiteral("🗂️ Base de dades completa"), QStringLiteral("🗂️ Complete database")},
+        {QStringLiteral("DADES PERSONALS"), QStringLiteral("PERSONAL DATA")},
+        {QStringLiteral("DADES FAMILIARS"), QStringLiteral("FAMILY DATA")},
+        {QStringLiteral("DADES ESCOLARS"), QStringLiteral("SCHOOL DATA")},
+        {QStringLiteral("DADES PARROQUIALS"), QStringLiteral("PARISH DATA")},
+        {QStringLiteral("INSCRIPCIÓ A LA CATEQUESI"), QStringLiteral("CATECHESIS REGISTRATION")},
+        {QStringLiteral("ACTUALITZACIÓ DE DADES"), QStringLiteral("DATA UPDATE")},
+        {QStringLiteral("CONFIGURACIÓ"), QStringLiteral("SETTINGS")},
+        {QStringLiteral("⚙ CONFIGURACIÓ"), QStringLiteral("⚙ SETTINGS")},
+        {QStringLiteral("DESAR"), QStringLiteral("SAVE")},
+        {QStringLiteral("CANCEL·LAR"), QStringLiteral("CANCEL")},
+        {QStringLiteral("INICI"), QStringLiteral("HOME")},
+        {QStringLiteral("⌂ INICI"), QStringLiteral("⌂ HOME")},
+        {QStringLiteral("TORNAR A L'INICI"), QStringLiteral("BACK TO HOME")},
+        {QStringLiteral("Tria l'idioma de la interfície:"),
+         QStringLiteral("Choose the interface language:")},
+        {QStringLiteral("Selecciona una vista per obrir-la."),
+         QStringLiteral("Select a view to open.")},
+        {QStringLiteral("La selecció es desa automàticament."),
+         QStringLiteral("Your selection is saved automatically.")},
+        {QStringLiteral("Selecciona una secció de configuració."),
+         QStringLiteral("Select a settings section.")},
+        {QStringLiteral("Llengua"), QStringLiteral("Language")},
+        {QStringLiteral("Anglès"), QStringLiteral("English")},
+        {QStringLiteral("Espanyol"), QStringLiteral("Spanish")},
+        {QStringLiteral("Català"), QStringLiteral("Catalan")},
+        {QStringLiteral("Versió %1"), QStringLiteral("Version %1")},
+        {QStringLiteral("⌨ DESPLEGABLES"), QStringLiteral("⌨ DROPDOWNS")},
+        {QStringLiteral("ℹ ACERCA DE"), QStringLiteral("ℹ ABOUT")},
+
+        // Form sections
+        {QStringLiteral("📋 DADES PERSONALS"), QStringLiteral("📋 PERSONAL DATA")},
+        {QStringLiteral("👨‍👩‍👧 DADES FAMILIARS"), QStringLiteral("👨‍👩‍👧 FAMILY DATA")},
+        {QStringLiteral("🏫 DADES ESCOLARS"), QStringLiteral("🏫 SCHOOL DATA")},
+        {QStringLiteral("✝️ DADES PARROQUIALS"), QStringLiteral("✝️ PARISH DATA")},
+        {QStringLiteral("📋 INSCRIPCIÓ A LA CATEQUESI"),
+         QStringLiteral("📋 CATECHESIS REGISTRATION")},
+
+        // Field labels
+        {QStringLiteral("Codi"), QStringLiteral("Code")},
+        {QStringLiteral("Nom"), QStringLiteral("First name")},
+        {QStringLiteral("Cognoms"), QStringLiteral("Last name")},
+        {QStringLiteral("Carrer"), QStringLiteral("Street")},
+        {QStringLiteral("Població"), QStringLiteral("City")},
+        {QStringLiteral("Codi Postal"), QStringLiteral("Postal code")},
+        {QStringLiteral("CP"), QStringLiteral("ZIP")},
+        {QStringLiteral("Mail"), QStringLiteral("Email")},
+        {QStringLiteral("Mòbil"), QStringLiteral("Mobile")},
+        {QStringLiteral("Tel. Casa"), QStringLiteral("Home tel.")},
+        {QStringLiteral("Lloc de naixement"), QStringLiteral("Place of birth")},
+        {QStringLiteral("Data de naixement (dd/mm/aaaa)"),
+         QStringLiteral("Date of birth (dd/mm/yyyy)")},
+        {QStringLiteral("Data de baptisme (dd/mm/aaaa)"),
+         QStringLiteral("Baptism date (dd/mm/yyyy)")},
+        {QStringLiteral("Any 1a Com."), QStringLiteral("1st Communion year")},
+        {QStringLiteral("Dia 1a Comunió (dd/mm/aaaa)"),
+         QStringLiteral("1st Communion date (dd/mm/yyyy)")},
+        {QStringLiteral("Observacions"), QStringLiteral("Notes")},
+        {QStringLiteral("Pare"), QStringLiteral("Father")},
+        {QStringLiteral("Tel. Pare"), QStringLiteral("Father's phone")},
+        {QStringLiteral("Mare"), QStringLiteral("Mother")},
+        {QStringLiteral("Tel. Mare"), QStringLiteral("Mother's phone")},
+        {QStringLiteral("Tutor"), QStringLiteral("Guardian")},
+        {QStringLiteral("Tel. Tutor"), QStringLiteral("Guardian tel.")},
+        {QStringLiteral("Casament Pares"), QStringLiteral("Parents' marriage")},
+        {QStringLiteral("Viu amb"), QStringLiteral("Lives with")},
+        {QStringLiteral("Total germans"), QStringLiteral("Total siblings")},
+        {QStringLiteral("Lloc que ocupa"), QStringLiteral("Sibling order")},
+        {QStringLiteral("Col·legi"), QStringLiteral("School")},
+        {QStringLiteral("Població escola"), QStringLiteral("School city")},
+        {QStringLiteral("Nivell esc."), QStringLiteral("School level")},
+        {QStringLiteral("Religió"), QStringLiteral("Religion")},
+        {QStringLiteral("Curs"), QStringLiteral("Grade")},
+        {QStringLiteral("Curs esc."), QStringLiteral("Grade")},
+        {QStringLiteral("Hora Comunió"), QStringLiteral("Communion time")},
+        {QStringLiteral("Lloc de baptisme"), QStringLiteral("Place of baptism")},
+        {QStringLiteral("Diòcesi baptisme"), QStringLiteral("Diocese of baptism")},
+        {QStringLiteral("Dat. bapt. Tom"), QStringLiteral("Baptism vol.")},
+        {QStringLiteral("Dat. bapt. Foli"), QStringLiteral("Baptism folio")},
+        {QStringLiteral("Dat. bapt. Número"), QStringLiteral("Baptism number")},
+        {QStringLiteral("Lloc 1a Comunió"), QStringLiteral("1st Communion place")},
+        {QStringLiteral("Data Comunió (dd/mm/aaaa)"),
+         QStringLiteral("Communion date (dd/mm/yyyy)")},
+        {QStringLiteral("Catequesi de"), QStringLiteral("Catechesis group")},
+        {QStringLiteral("Curs catequesi"), QStringLiteral("Catechesis grade")},
+        {QStringLiteral("Dia"), QStringLiteral("Day")},
+        {QStringLiteral("Hora"), QStringLiteral("Time")},
+        {QStringLiteral("Hora catequesi"), QStringLiteral("Catechesis time")},
+        {QStringLiteral("Partida"), QStringLiteral("Certificate")},
+        {QStringLiteral("Pagat"), QStringLiteral("Paid")},
+        {QStringLiteral("Catequista"), QStringLiteral("Catechist")},
+        {QStringLiteral("Aula"), QStringLiteral("Classroom")},
+
+        // Full database column headers
+        {QStringLiteral("NOM"), QStringLiteral("FIRST NAME")},
+        {QStringLiteral("COGNOMS"), QStringLiteral("LAST NAME")},
+        {QStringLiteral("CARRER"), QStringLiteral("STREET")},
+        {QStringLiteral("POBLACIÓ"), QStringLiteral("CITY")},
+        {QStringLiteral("C.P."), QStringLiteral("ZIP")},
+        {QStringLiteral("MAIL"), QStringLiteral("EMAIL")},
+        {QStringLiteral("TEL. CASA"), QStringLiteral("HOME TEL.")},
+        {QStringLiteral("TEL. MÒBIL"), QStringLiteral("MOBILE TEL.")},
+        {QStringLiteral("LLOC DE NAIX"), QStringLiteral("BIRTHPLACE")},
+        {QStringLiteral("DATA NAIX"), QStringLiteral("BIRTH DATE")},
+        {QStringLiteral("NOM PARE"), QStringLiteral("FATHER")},
+        {QStringLiteral("TELEFON PARE"), QStringLiteral("FATHER TEL.")},
+        {QStringLiteral("NOM MARE"), QStringLiteral("MOTHER")},
+        {QStringLiteral("TELEFON MARE"), QStringLiteral("MOTHER TEL.")},
+        {QStringLiteral("NOM TUTOR"), QStringLiteral("GUARDIAN")},
+        {QStringLiteral("TELEFON TUTOR"), QStringLiteral("GUARDIAN TEL.")},
+        {QStringLiteral("CASAMENT"), QStringLiteral("MARRIAGE")},
+        {QStringLiteral("VIU AMB"), QStringLiteral("LIVES WITH")},
+        {QStringLiteral("TOTAL GERMANS"), QStringLiteral("SIBLINGS")},
+        {QStringLiteral("LLOC QUE OCUPA"), QStringLiteral("ORDER")},
+        {QStringLiteral("COL.LEGI"), QStringLiteral("SCHOOL")},
+        {QStringLiteral("POBLACIÓ ESCOLA"), QStringLiteral("SCHOOL CITY")},
+        {QStringLiteral("NIVELL ESC."), QStringLiteral("LEVEL")},
+        {QStringLiteral("CURS ESC"), QStringLiteral("GRADE")},
+        {QStringLiteral("RELIGIÓ"), QStringLiteral("RELIGION")},
+        {QStringLiteral("LLOC DE BAPT"), QStringLiteral("BAPTISM PLACE")},
+        {QStringLiteral("DATA BAPT"), QStringLiteral("BAPT. DATE")},
+        {QStringLiteral("PARTIDA"), QStringLiteral("CERT.")},
+        {QStringLiteral("DIOC. BAPT"), QStringLiteral("BAPT. DIOCESE")},
+        {QStringLiteral("TOM"), QStringLiteral("VOL.")},
+        {QStringLiteral("FOLI"), QStringLiteral("FOLIO")},
+        {QStringLiteral("NÚMERO"), QStringLiteral("NUMBER")},
+        {QStringLiteral("LLOC DE LA 1A COMUNIÓ"), QStringLiteral("1ST COMMUNION PLACE")},
+        {QStringLiteral("ANY COM."), QStringLiteral("COMM. YEAR")},
+        {QStringLiteral("DIA 1A COMUNIÓ"), QStringLiteral("COMM. DATE")},
+        {QStringLiteral("HORA 1A COMUNIÓ"), QStringLiteral("COMM. TIME")},
+        {QStringLiteral("CATEQUESI DE"), QStringLiteral("CATECH. GROUP")},
+        {QStringLiteral("DIA CAT"), QStringLiteral("CATECH. DAY")},
+        {QStringLiteral("HORA CAT"), QStringLiteral("CATECH. TIME")},
+        {QStringLiteral("CURS CATEQ."), QStringLiteral("CATECH. GRADE")},
+        {QStringLiteral("PAGAT"), QStringLiteral("PAID")},
+        {QStringLiteral("CATEQUISTA"), QStringLiteral("CATECHIST")},
+        {QStringLiteral("AULA"), QStringLiteral("CLASSROOM")},
+        {QStringLiteral("OBSERVACIONS"), QStringLiteral("NOTES")},
+
+        // Dropdown options and values
+        {QStringLiteral("Canònic"), QStringLiteral("Canonical")},
+        {QStringLiteral("Civil"), QStringLiteral("Civil")},
+        {QStringLiteral("Parella de fet"), QStringLiteral("Cohabiting")},
+        {QStringLiteral("No casats"), QStringLiteral("Not married")},
+        {QStringLiteral("Separats"), QStringLiteral("Separated")},
+        {QStringLiteral("Divorciats"), QStringLiteral("Divorced")},
+        {QStringLiteral("Altre"), QStringLiteral("Other")},
+        {QStringLiteral("Pares"), QStringLiteral("Parents")},
+        {QStringLiteral("No batejat"), QStringLiteral("Not baptized")},
+        {QStringLiteral("Infants"), QStringLiteral("Children")},
+        {QStringLiteral("Adolescents"), QStringLiteral("Teens")},
+        {QStringLiteral("Joves"), QStringLiteral("Youth")},
+        {QStringLiteral("SÍ"), QStringLiteral("Yes")},
+        {QStringLiteral("Sí"), QStringLiteral("Yes")},
+        {QStringLiteral("NO"), QStringLiteral("No")},
+        {QStringLiteral("No"), QStringLiteral("No")},
+        {QStringLiteral("Número"), QStringLiteral("Number")},
+        {QStringLiteral("DILLUNS"), QStringLiteral("MONDAY")},
+        {QStringLiteral("DIMARTS"), QStringLiteral("TUESDAY")},
+        {QStringLiteral("DIMECRES"), QStringLiteral("WEDNESDAY")},
+        {QStringLiteral("DIJOUS"), QStringLiteral("THURSDAY")},
+        {QStringLiteral("DIVENDRES"), QStringLiteral("FRIDAY")},
+        {QStringLiteral("DISSABTE"), QStringLiteral("SATURDAY")},
+        {QStringLiteral("DIUMENGE"), QStringLiteral("SUNDAY")},
+        {QStringLiteral("NO BATEJAT"), QStringLiteral("NOT BAPTIZED")},
+        {QStringLiteral("INFANTS"), QStringLiteral("CHILDREN")},
+        {QStringLiteral("ADOLESCENTS"), QStringLiteral("TEENS")},
+        {QStringLiteral("JOVES"), QStringLiteral("YOUTH")},
+
+        // Tabs and partial view columns
+        {QStringLiteral("👤 Personals"), QStringLiteral("👤 Personal")},
+        {QStringLiteral("👨‍👩‍👧 Familiars"), QStringLiteral("👨‍👩‍👧 Family")},
+        {QStringLiteral("🏫 Escolars"), QStringLiteral("🏫 School")},
+        {QStringLiteral("✝️ Parroquials"), QStringLiteral("✝️ Parish")},
+        {QStringLiteral("📋 Catequesi"), QStringLiteral("📋 Catechesi")},
+        {QStringLiteral("📝 Nou Registre"), QStringLiteral("📝 New Record")},
+        {QStringLiteral("Lloc naix."), QStringLiteral("Birthplace")},
+        {QStringLiteral("Data naix."), QStringLiteral("Birth date")},
+        {QStringLiteral("Germans"), QStringLiteral("Siblings")},
+        {QStringLiteral("Lloc"), QStringLiteral("Order")},
+        {QStringLiteral("Població Escola"), QStringLiteral("School city")},
+        {QStringLiteral("Nivell"), QStringLiteral("Level")},
+        {QStringLiteral("Lloc Baptisme"), QStringLiteral("Baptism place")},
+        {QStringLiteral("Diòcesi"), QStringLiteral("Diocese")},
+        {QStringLiteral("Tom"), QStringLiteral("Vol.")},
+        {QStringLiteral("Foli"), QStringLiteral("Folio")},
+        {QStringLiteral("Any 1a Comunió"), QStringLiteral("1st Communion year")},
+        {QStringLiteral("Dia 1a Comunió"), QStringLiteral("Comm. date")},
+        {QStringLiteral("Data Baptisme"), QStringLiteral("Baptism date")},
+        {QStringLiteral("Data Comunió"), QStringLiteral("Communion date")},
+        {QStringLiteral("Catequesi"), QStringLiteral("Catechesis")},
+
+        // Filters
+        {QStringLiteral("Tots els nivells"), QStringLiteral("All levels")},
+        {QStringLiteral("Tots els cursos"), QStringLiteral("All grades")},
+        {QStringLiteral("Curs 1"), QStringLiteral("Grade 1")},
+        {QStringLiteral("Curs 2"), QStringLiteral("Grade 2")},
+        {QStringLiteral("Curs 3"), QStringLiteral("Grade 3")},
+        {QStringLiteral("Curs 4"), QStringLiteral("Grade 4")},
+        {QStringLiteral("Curs 5"), QStringLiteral("Grade 5")},
+        {QStringLiteral("Curs 6"), QStringLiteral("Grade 6")},
+        {QStringLiteral("Totes les partides"), QStringLiteral("All certificates")},
+        {QStringLiteral("Totes"), QStringLiteral("All")},
+        {QStringLiteral("Tots els dies"), QStringLiteral("All days")},
+        {QStringLiteral("Dilluns"), QStringLiteral("Monday")},
+        {QStringLiteral("Dimarts"), QStringLiteral("Tuesday")},
+        {QStringLiteral("Dimecres"), QStringLiteral("Wednesday")},
+        {QStringLiteral("Dijous"), QStringLiteral("Thursday")},
+        {QStringLiteral("Divendres"), QStringLiteral("Friday")},
+        {QStringLiteral("Dissabte"), QStringLiteral("Saturday")},
+        {QStringLiteral("Diumenge"), QStringLiteral("Sunday")},
+        {QStringLiteral("Pagament: tots"), QStringLiteral("Payment: all")},
+        {QStringLiteral("Pendent"), QStringLiteral("Pending")},
+
+        // Tables and actions
+        {QStringLiteral("Cercar per nom, cognoms o codi…"),
+         QStringLiteral("Search by name, last name or code…")},
+        {QStringLiteral("🔍 Cercar"), QStringLiteral("🔍 Search")},
+        {QStringLiteral("registres"), QStringLiteral("records")},
+        {QStringLiteral("registre"), QStringLiteral("record")},
+        {QStringLiteral("Cap registre"), QStringLiteral("No records")},
+        {QStringLiteral("✏️ Editar seleccionat"), QStringLiteral("✏️ Edit selected")},
+        {QStringLiteral("✏️ Editar"), QStringLiteral("✏️ Edit")},
+        {QStringLiteral("Selecciona el registre que vols actualitzar:"),
+         QStringLiteral("Select the record you want to update:")},
+        {QStringLiteral("(doble clic sobre una fila també obre l'edició)"),
+         QStringLiteral("(double-click a row to edit it)")},
+        {QStringLiteral("💾 Desar"), QStringLiteral("💾 Save")},
+        {QStringLiteral("🗑️ Netejar"), QStringLiteral("🗑️ Clear")},
+        {QStringLiteral("💾 Desar canvis"), QStringLiteral("💾 Save changes")},
+        {QStringLiteral("🗑️ Eliminar registre"), QStringLiteral("🗑️ Delete record")},
+        {QStringLiteral("Confirmar eliminació"), QStringLiteral("Confirm deletion")},
+        {QStringLiteral("Segur que vols eliminar aquest registre?"),
+         QStringLiteral("Are you sure you want to delete this record?")},
+        {QStringLiteral("Aquesta acció no es pot desfer."),
+         QStringLiteral("This action cannot be undone.")},
+
+        // Excel, PDF and printing
+        {QStringLiteral("Importar Excel"), QStringLiteral("Import Excel")},
+        {QStringLiteral("Exportar Excel"), QStringLiteral("Export Excel")},
+        {QStringLiteral("📥 Importar Excel"), QStringLiteral("📥 Import Excel")},
+        {QStringLiteral("📤 Exportar Excel"), QStringLiteral("📤 Export Excel")},
+        {QStringLiteral("Selecciona un fitxer Excel per importar"),
+         QStringLiteral("Select an Excel file to import")},
+        {QStringLiteral("Selecciona on desar el fitxer Excel"),
+         QStringLiteral("Choose where to save the Excel file")},
+        {QStringLiteral("Fitxers Excel (*.xlsx)"), QStringLiteral("Excel files (*.xlsx)")},
+        {QStringLiteral("Selecciona on desar el formulari en PDF"),
+         QStringLiteral("Choose where to save the PDF form")},
+        {QStringLiteral("Fitxers PDF (*.pdf)"), QStringLiteral("PDF files (*.pdf)")},
+        {QStringLiteral("📄 Exportar PDF"), QStringLiteral("📄 Export PDF")},
+        {QStringLiteral("🖨️ Imprimir A4"), QStringLiteral("🖨️ Print A4")},
+        {QStringLiteral("Imprimir formulari"), QStringLiteral("Print form")},
+        {QStringLiteral("⚠️ Impressió cancel·lada."), QStringLiteral("⚠️ Printing canceled.")},
+        {QStringLiteral("✅ Formulari enviat a la impressora."),
+         QStringLiteral("✅ Form sent to the printer.")},
+        {QStringLiteral("✅ PDF generat correctament: %1"),
+         QStringLiteral("✅ PDF generated successfully: %1")},
+        {QStringLiteral("Dades"), QStringLiteral("Data")},
+        {QStringLiteral("✅ Exportació completada (%1 registres): %2"),
+         QStringLiteral("✅ Export completed (%1 records): %2")},
+        {QStringLiteral("❌ No s'ha pogut exportar: "), QStringLiteral("❌ Could not export: ")},
+        {QStringLiteral("❌ No s'ha pogut importar: "), QStringLiteral("❌ Could not import: ")},
+        {QStringLiteral("❌ Cap columna reconeguda al fitxer Excel."),
+         QStringLiteral("❌ No recognized columns in the Excel file.")},
+        {QStringLiteral("⚠️ El fitxer no conté cap fila de dades vàlida."),
+         QStringLiteral("⚠️ The file contains no valid data rows.")},
+        {QStringLiteral("✅ Importació completada: %1 creats, %2 actualitzats, %3 omesos."),
+         QStringLiteral("✅ Import completed: %1 created, %2 updated, %3 skipped.")},
+        {QStringLiteral("⚠️ Vista desconeguda."), QStringLiteral("⚠️ Unknown view.")},
+        {QStringLiteral("⚠️ No s'ha indicat cap fitxer."), QStringLiteral("⚠️ No file specified.")},
+
+        // Spreadsheet errors
+        {QStringLiteral("No s'ha pogut inicialitzar zlib."),
+         QStringLiteral("Could not initialize zlib.")},
+        {QStringLiteral("El fitxer XLSX conté dades comprimides no vàlides."),
+         QStringLiteral("The XLSX file contains invalid compressed data.")},
+        {QStringLiteral("El fitxer és massa petit per ser un XLSX."),
+         QStringLiteral("The file is too small to be an XLSX file.")},
+        {QStringLiteral("El fitxer no és un ZIP/XLSX vàlid."),
+         QStringLiteral("The file is not a valid ZIP/XLSX file.")},
+        {QStringLiteral("El directori del fitxer XLSX és incorrecte."),
+         QStringLiteral("The XLSX file directory is invalid.")},
+        {QStringLiteral("Una entrada del fitxer XLSX és incorrecta."),
+         QStringLiteral("An entry in the XLSX file is invalid.")},
+        {QStringLiteral("Mètode de compressió XLSX no suportat."),
+         QStringLiteral("Unsupported XLSX compression method.")},
+        {QStringLiteral("No s'ha trobat el full de càlcul dins del fitxer."),
+         QStringLiteral("Worksheet not found inside the file.")},
+        {QStringLiteral("No s'ha pogut obrir el fitxer: "),
+         QStringLiteral("Could not open file: ")},
+        {QStringLiteral("El fitxer no és un XLSX vàlid."),
+         QStringLiteral("The file is not a valid XLSX file.")},
+        {QStringLiteral("El fitxer no conté cap full de càlcul."),
+         QStringLiteral("The file contains no worksheets.")},
+        {QStringLiteral("El full de càlcul és buit."), QStringLiteral("The worksheet is empty.")},
+        {QStringLiteral("El full de càlcul no té capçaleres."),
+         QStringLiteral("The worksheet has no headers.")},
+
+        // Dropdown settings
+        {QStringLiteral("Configuració dels desplegables"), QStringLiteral("Dropdown settings")},
+        {QStringLiteral("Tria un camp del formulari i edita'n les opcions."),
+         QStringLiteral("Choose a form field and edit its options.")},
+        {QStringLiteral("Desplegables"), QStringLiteral("Dropdowns")},
+        {QStringLiteral("Personalitzat"), QStringLiteral("Custom")},
+        {QStringLiteral("Per defecte"), QStringLiteral("Default")},
+        {QStringLiteral("Opcions del desplegable"), QStringLiteral("Dropdown options")},
+        {QStringLiteral("Afegeix opció"), QStringLiteral("Add option")},
+        {QStringLiteral("➕ Afegeix opció"), QStringLiteral("➕ Add option")},
+        {QStringLiteral("Desar opcions"), QStringLiteral("Save options")},
+        {QStringLiteral("💾 Desar opcions"), QStringLiteral("💾 Save options")},
+        {QStringLiteral("Restaura valors per defecte"), QStringLiteral("Restore default values")},
+        {QStringLiteral("↺ Restaura valors per defecte"), QStringLiteral("↺ Restore defaults")},
+        {QStringLiteral("Els canvis s'apliquen al formulari i a la vista completa."),
+         QStringLiteral("Changes apply to the form and the full database view.")},
+        {QStringLiteral("⚠️ Cal indicar almenys una opció."),
+         QStringLiteral("⚠️ At least one option is required.")},
+        {QStringLiteral("⚠️ Aquest camp no és un desplegable."),
+         QStringLiteral("⚠️ This field is not a dropdown.")},
+        {QStringLiteral("✅ Opcions desades correctament."),
+         QStringLiteral("✅ Options saved successfully.")},
+        {QStringLiteral("✅ S'han restaurat les opcions per defecte."),
+         QStringLiteral("✅ Default options restored.")},
+
+        // About dialog
+        {QStringLiteral("ACERCA DE"), QStringLiteral("ABOUT")},
+        {QStringLiteral("ℹ Acerca de"), QStringLiteral("ℹ About")},
+        {QStringLiteral("Versió, tecnologies utilitzades i condicions d'ús."),
+         QStringLiteral("Version, technologies used and terms of use.")},
+        {QStringLiteral("Programa gratuït · Sense garantia · Ús sota la teva responsabilitat"),
+         QStringLiteral("Free program · No warranty · Use at your own risk")},
+        {QStringLiteral("Aplicació d'escriptori per a la gestió de les dades de catequesi d'una parròquia."),
+         QStringLiteral("Desktop application for managing a parish's catechesis data.")},
+        {QStringLiteral("Versió %1 · © %2 %3"), QStringLiteral("Version %1 · © %2 %3")},
+        {QStringLiteral("TECNOLOGIA"), QStringLiteral("TECHNOLOGY")},
+        {QStringLiteral("La interfície es construeix amb QML sobre Qt Quick i la lògica amb C++ i el framework Qt."),
+         QStringLiteral("The interface is built with QML on Qt Quick and the logic in C++ with the Qt framework.")},
+        {QStringLiteral("Documentació de QML"), QStringLiteral("QML documentation")},
+        {QStringLiteral("Lloc web de Qt"), QStringLiteral("Qt website")},
+        {QStringLiteral("Qt és una marca de The Qt Company Ltd. Aquest programa és independent i no està afiliat a The Qt Company."),
+         QStringLiteral("Qt is a trademark of The Qt Company Ltd. This program is independent and is not affiliated with The Qt Company.")},
+        {QStringLiteral("DESENVOLUPADOR"), QStringLiteral("DEVELOPER")},
+        {QStringLiteral("Contacte:"), QStringLiteral("Contact:")},
+        {QStringLiteral("PROGRAMA GRATUÏT · SENSE GARANTIA"),
+         QStringLiteral("FREE PROGRAM · NO WARRANTY")},
+        {QStringLiteral("El programa s'ofereix tal com és, sense garantia de cap tipus. L'autor no es fa responsable de fallades, pèrdues de dades o danys derivats del seu ús. L'ús del programa és responsabilitat exclusiva de l'usuari."),
+         QStringLiteral("The program is provided as is, without warranty of any kind. The author is not responsible for failures, data loss or damages resulting from its use. Use of the program is the sole responsibility of the user.")},
+        {QStringLiteral("Dades desades a: %1"), QStringLiteral("Data saved to: %1")},
+        {QStringLiteral("Base de dades SQLite del programa."),
+         QStringLiteral("Application SQLite database.")},
+        {QStringLiteral("TANCAR"), QStringLiteral("CLOSE")},
+
+        // Backend messages
+        {QStringLiteral("Editant: "), QStringLiteral("Editing: ")},
+        {QStringLiteral("Cap registre seleccionat"), QStringLiteral("No record selected")},
+        {QStringLiteral("Registre #%1"), QStringLiteral("Record #%1")},
+        {QStringLiteral("⚠️ Cal indicar com a mínim el nom o els cognoms."),
+         QStringLiteral("⚠️ Please provide at least a first or last name.")},
+        {QStringLiteral("⚠️ No hi ha cap registre seleccionat."),
+         QStringLiteral("⚠️ No record is selected.")},
+        {QStringLiteral("✅ Registre desat correctament!"),
+         QStringLiteral("✅ Record saved successfully!")},
+        {QStringLiteral("❌ Error en desar: "), QStringLiteral("❌ Error saving: ")},
+        {QStringLiteral("✅ Registre actualitzat correctament!"),
+         QStringLiteral("✅ Record updated successfully!")},
+        {QStringLiteral("✅ Registre eliminat correctament."),
+         QStringLiteral("✅ Record deleted successfully.")},
+        {QStringLiteral("❌ No s'ha pogut eliminar: "), QStringLiteral("❌ Could not delete: ")},
     };
     return translations;
 }
@@ -362,32 +763,77 @@ const QHash<QString, QString>& spanish()
 
 QStringList languages()
 {
-    return {QStringLiteral("es"), QStringLiteral("ca")};
+    return {QStringLiteral("en"), QStringLiteral("es"), QStringLiteral("ca")};
 }
 
 QString defaultLanguage()
 {
-    return QStringLiteral("es");
+    return QStringLiteral("en");
 }
 
 QString normalize(const QString& language)
 {
     const QString normalized = language.trimmed().toLower();
-    if (normalized.startsWith(QStringLiteral("ca"))) {
-        return QStringLiteral("ca");
+    if (normalized.startsWith(QStringLiteral("en"))) {
+        return QStringLiteral("en");
     }
     if (normalized.startsWith(QStringLiteral("es"))) {
         return QStringLiteral("es");
+    }
+    if (normalized.startsWith(QStringLiteral("ca"))) {
+        return QStringLiteral("ca");
     }
     return defaultLanguage();
 }
 
 QString tr(const QString& language, const QString& text)
 {
-    if (normalize(language) == QStringLiteral("es")) {
+    const QString lang = normalize(language);
+    if (lang == QStringLiteral("en")) {
+        return english().value(text, text);
+    }
+    if (lang == QStringLiteral("es")) {
         return spanish().value(text, text);
     }
     return text;
+}
+
+void installQtTranslations(const QString& language)
+{
+    // Heap-allocated pointers so teardown order at process exit cannot
+    // destroy QTranslator instances after QCoreApplication.
+    static QVector<QTranslator*>* installed = new QVector<QTranslator*>();
+    for (QTranslator* translator : *installed) {
+        QCoreApplication::removeTranslator(translator);
+        delete translator;
+    }
+    installed->clear();
+
+    const QString lang = normalize(language);
+    if (lang == QStringLiteral("en")) {
+        // Qt's source strings are already English.
+        return;
+    }
+
+    const QString appTranslations =
+        QCoreApplication::applicationDirPath() + QStringLiteral("/translations");
+    const QString qtTranslations =
+        QLibraryInfo::path(QLibraryInfo::TranslationsPath);
+    const QStringList prefixes = {
+        QStringLiteral("qtbase_"), QStringLiteral("qtdeclarative_"),
+    };
+
+    for (const QString& prefix : prefixes) {
+        const QString fileName = prefix + lang + QStringLiteral(".qm");
+        auto* translator = new QTranslator();
+        if (translator->load(appTranslations + QLatin1Char('/') + fileName)
+            || translator->load(qtTranslations + QLatin1Char('/') + fileName)) {
+            QCoreApplication::installTranslator(translator);
+            installed->append(translator);
+        } else {
+            delete translator;
+        }
+    }
 }
 
 }  // namespace i18n

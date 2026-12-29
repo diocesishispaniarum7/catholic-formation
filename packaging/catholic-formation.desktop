@@ -1,9 +1,15 @@
 [Desktop Entry]
 Type=Application
-Name=Formación católica
-Comment=Gestión de datos de catequesis de una parroquia
+Name=Catholic Formation
+GenericName=Catechesis manager
+GenericName[es]=Gestor de catequesis
+GenericName[ca]=Gestor de catequesi
+Comment=Parish catechesis data management
+Comment[es]=Gestión de datos de catequesis de una parroquia
+Comment[ca]=Gestió de dades de catequesi d'una parròquia
 Exec=catholic-formation
 Icon=catholic-formation
 Terminal=false
-Categories=Education;Office;
+Categories=Education;
+Keywords=catechesis;parish;catholic;catequesis;parroquia;catequesi;
 StartupWMClass=catholic-formation

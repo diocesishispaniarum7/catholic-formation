@@ -17,14 +17,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            qt_modules: 'qtdeclarative'
-            cpack_generator: 'TGZ'
+            qt_modules: 'qtdeclarative qtshadertools'
           - os: windows-latest
-            qt_modules: 'qtdeclarative'
-            cpack_generator: 'ZIP'
+            qt_modules: 'qtdeclarative qtshadertools'
           - os: macos-latest
-            qt_modules: 'qtdeclarative'
-            cpack_generator: 'DragNDrop'
+            qt_modules: 'qtdeclarative qtshadertools'
 
     steps:
       - name: Checkout
@@ -34,7 +31,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgl1-mesa-dev
+          sudo apt-get install -y ninja-build libgl1-mesa-dev zlib1g-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -52,17 +49,17 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -C Release
 
-      - name: Install (deploy)
-        run: cmake --install build --config Release --prefix dist
-
+      # CPack ejecuta install() en su propio staging y ejecuta los scripts de
+      # deploy de Qt allí; CPACK_GENERATOR se fija en CMakeLists.txt por SO para
+      # evitar problemas con ';' en PowerShell.
       - name: Package
-        run: cpack --config build/CPackConfig.cmake -G ${{ matrix.cpack_generator }} -B packages
+        run: cpack --config build/CPackConfig.cmake -C Release -B build/packages
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.os }}
-          path: packages/*
+          path: build/packages/*
 
   release:
     name: publish-github-release
