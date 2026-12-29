@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- GitHub Actions failed at the `Install Qt` step with `The packages ['qtdeclarative'] were not found` because `qtdeclarative` was listed in `install-qt-action` `modules` even though Qt QML/Quick is included in the base `aqt` package; workflows now pass only `qtshadertools` and use Qt `6.8.3` with explicit per-OS architectures.
+- `ci.yml` now initializes the MSVC environment (`vcvars64.bat` via `vswhere`) on Windows so Ninja presets find `cl.exe`/`link.exe`, and passes `CMAKE_PREFIX_PATH` from `QT_ROOT_DIR`.
+
+### Changed
+- `release.yml` now builds and publishes the official project packages (NSIS setup + ZIP on Windows via `build-windows-installer.ps1`, AppImage on Linux via `build-appimage.sh`, DMG on macOS via CPack `DragNDrop`) plus `SHA256SUMS.txt` from a single `publish` job with per-tag `concurrency`, preserving manual release notes on reruns. Supports `workflow_dispatch` dry-run builds on branches without touching releases.
+- `build-windows-installer.ps1` now deploys Qt deterministically into `bin/` with `windeployqt --compiler-runtime` and `bin/qt.conf`, validates required plugins (`qwindows.dll`, `qsqlite.dll`) and QML modules before packaging, and bundles `qoffscreen.dll` for headless smoke tests.
+- macOS bundle now has reverse-DNS identifier `io.github.diocesishispaniarum7.catholic-formation` and a dedicated `assets/catholic-formation.icns` icon; added `CATHOLIC_FORMATION_QT_DEPLOY` CMake option.
+- Updated GitHub Actions to Node 24 releases (`actions/checkout@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`).
+
 ## [2.0.0] - 2026-12-29
 
 ### Added

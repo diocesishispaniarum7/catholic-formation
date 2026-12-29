@@ -4,8 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File packaging\build-windows-installer.ps1 [-SkipBuild]
 #
 # Requiere:
-#   - CMake y Qt 6 (MSVC o MinGW) accesible mediante CMAKE_PREFIX_PATH (o Qt instalado
-#     en la ruta por defecto) y compilador configurado.
+#   - CMake y Qt 6 (MSVC o MinGW) accesible mediante CMAKE_PREFIX_PATH / QT_ROOT_DIR
+#     (o Qt en el PATH) y compilador configurado.
 #   - NSIS (makensis).
 
 param(
@@ -23,47 +23,130 @@ $SourceDir = "$Root\dist\catholic-formation-$Version-win64"
 $ZipFile = "$Root\dist\catholic-formation-$Version-win64.zip"
 $SetupFile = "$Root\dist\catholic-formation-$Version-win64-setup.exe"
 
-$Makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
-if (-not (Test-Path $Makensis)) { $Makensis = "$env:ProgramFiles\NSIS\makensis.exe" }
-if (-not (Test-Path $Makensis)) { $Makensis = "makensis" }
+function Import-MsvcEnvironment {
+    if (Get-Command cl.exe -ErrorAction SilentlyContinue) { return }
+    $VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path $VsWhere)) {
+        Write-Host "==> vswhere no encontrado; se omite vcvars64 (puede tratarse de MinGW)"
+        return
+    }
+    $VsPath = & $VsWhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+    if (-not $VsPath) { return }
+    $VcVars = Join-Path $VsPath "VC\Auxiliary\Build\vcvars64.bat"
+    if (-not (Test-Path $VcVars)) { return }
+
+    Write-Host "==> Cargando entorno MSVC desde $VcVars"
+    # Wrapper .bat sin espacios en la ruta para evitar problemas de quoting de cmd.exe.
+    $TmpBat = Join-Path $env:TEMP "catholic-formation-vcvars-$PID.bat"
+    Set-Content -Path $TmpBat -Value "@echo off`r`ncall `"$VcVars`" >nul`r`nset`r`n" -Encoding ASCII
+    try {
+        $EnvLines = & cmd.exe /d /c $TmpBat
+    } finally {
+        Remove-Item $TmpBat -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($Line in $EnvLines) {
+        $Idx = $Line.IndexOf('=')
+        if ($Idx -gt 0) {
+            $Name = $Line.Substring(0, $Idx)
+            $Value = $Line.Substring($Idx + 1)
+            [System.Environment]::SetEnvironmentVariable($Name, $Value, 'Process')
+        }
+    }
+}
+
+Import-MsvcEnvironment
 
 if (-not $SkipBuild) {
     Write-Host "==> Configurando y compilando Catholic Formation ($Version) en Windows"
-    cmake -S $Root -B $BuildDir -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+    $CmakeArgs = @(
+        "-S", $Root,
+        "-B", $BuildDir,
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DBUILD_TESTING=OFF",
+        "-DCATHOLIC_FORMATION_QT_DEPLOY=OFF"
+    )
+    $PrefixPath = if ($env:CMAKE_PREFIX_PATH) { $env:CMAKE_PREFIX_PATH } elseif ($env:QT_ROOT_DIR) { $env:QT_ROOT_DIR } else { "" }
+    if ($PrefixPath) { $CmakeArgs += "-DCMAKE_PREFIX_PATH=$PrefixPath" }
+
+    & cmake @CmakeArgs
     if ($LASTEXITCODE -ne 0) { throw "cmake configure falló con código $LASTEXITCODE" }
-    cmake --build $BuildDir --config Release --parallel
+    & cmake --build $BuildDir --config Release --parallel
     if ($LASTEXITCODE -ne 0) { throw "cmake build falló con código $LASTEXITCODE" }
 }
 
-Write-Host "==> Desplegando dependencias Qt en $SourceDir"
-if (Test-Path $SourceDir) { Remove-Item -Recurse -Force $SourceDir }
-cmake --install $BuildDir --config Release --prefix $SourceDir
+$ExePath = "$SourceDir\bin\catholic-formation.exe"
+
+Write-Host "==> Instalando ejecutable en $SourceDir"
+$StageDir = "$BuildDir\install-stage"
+if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
+& cmake --install $BuildDir --config Release --prefix $StageDir
 if ($LASTEXITCODE -ne 0) { throw "cmake --install falló con código $LASTEXITCODE" }
 
-# Verifica que windeployqt haya dejado las DLL de Qt en bin/; si no, usa windeployqt directamente.
-$Windeployqt = Get-Command windeployqt -ErrorAction SilentlyContinue
-if ($Windeployqt -and -not (Test-Path "$SourceDir\bin\Qt6Core.dll")) {
-    & $Windeployqt.Source --release --qmldir "$Root\src\qml" "$SourceDir\bin\catholic-formation.exe"
-    if ($LASTEXITCODE -ne 0) { throw "windeployqt falló con código $LASTEXITCODE" }
+if (Test-Path $SourceDir) { Remove-Item -Recurse -Force $SourceDir }
+New-Item -ItemType Directory -Force -Path "$SourceDir\bin" | Out-Null
+if (-not (Test-Path "$StageDir\bin\catholic-formation.exe")) {
+    throw "No se encontró $StageDir\bin\catholic-formation.exe tras cmake --install"
 }
-if (-not (Test-Path "$SourceDir\bin\Qt6Core.dll")) {
-    throw "No se desplegaron las DLL de Qt en $SourceDir\bin (comprueba windeployqt / qtpaths)."
-}
+Copy-Item "$StageDir\bin\catholic-formation.exe" $ExePath -Force
 
-# Traducciones de Qt (qtbase/qtdeclarative es, ca) junto a la aplicación.
-$TranslationsSrc = $null
-if ($Windeployqt) {
-    $QtBinDir = Split-Path -Parent $Windeployqt.Source
-    $QtPrefix = Split-Path -Parent $QtBinDir
-    $TranslationsSrc = Join-Path $QtPrefix "translations"
+# windeployqt (ruta explícita, Qt en PATH o QT_ROOT_DIR).
+$Windeployqt = $null
+$Cmd = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
+if (-not $Cmd) { $Cmd = Get-Command windeployqt -ErrorAction SilentlyContinue }
+if ($Cmd) { $Windeployqt = $Cmd.Source }
+if (-not $Windeployqt -and $env:QT_ROOT_DIR -and (Test-Path "$env:QT_ROOT_DIR\bin\windeployqt.exe")) {
+    $Windeployqt = "$env:QT_ROOT_DIR\bin\windeployqt.exe"
 }
-if ($TranslationsSrc -and (Test-Path $TranslationsSrc)) {
+if (-not $Windeployqt) { throw "windeployqt no encontrado (añade <Qt>/bin al PATH o define QT_ROOT_DIR)" }
+
+Write-Host "==> Desplegando Qt en $SourceDir\bin con $Windeployqt"
+& $Windeployqt --release --compiler-runtime --qmldir "$Root\src\qml" $ExePath
+if ($LASTEXITCODE -ne 0) { throw "windeployqt falló con código $LASTEXITCODE" }
+
+# qt.conf junto al .exe (mismo formato que deploy-windows.py para MinGW).
+$QtConf = @"
+[Paths]
+Prefix = .
+Plugins = .
+QmlImports = qml
+Qml2Imports = qml
+Translations = translations
+"@
+Set-Content -Path "$SourceDir\bin\qt.conf" -Value $QtConf -Encoding ASCII
+
+# Traducciones de Qt (qtbase/qtdeclarative es, ca) en bin/translations/.
+$QtBinDir = Split-Path -Parent $Windeployqt
+$QtPrefix = Split-Path -Parent $QtBinDir
+$OffscreenPlugin = Join-Path $QtPrefix "plugins\platforms\qoffscreen.dll"
+if (Test-Path $OffscreenPlugin) {
+    Copy-Item $OffscreenPlugin "$SourceDir\bin\platforms\" -Force
+}
+$TranslationsSrc = Join-Path $QtPrefix "translations"
+if (Test-Path $TranslationsSrc) {
     $TranslationsDst = "$SourceDir\bin\translations"
     New-Item -ItemType Directory -Force -Path $TranslationsDst | Out-Null
     foreach ($name in @("qtbase_es.qm", "qtbase_ca.qm", "qtdeclarative_es.qm", "qtdeclarative_ca.qm")) {
         $src = Join-Path $TranslationsSrc $name
         if (Test-Path $src) { Copy-Item $src $TranslationsDst -Force }
     }
+}
+
+# Validación estricta del despliegue antes de empaquetar.
+foreach ($Required in @(
+    "bin\catholic-formation.exe",
+    "bin\Qt6Core.dll",
+    "bin\Qt6Gui.dll",
+    "bin\Qt6Qml.dll",
+    "bin\Qt6Quick.dll",
+    "bin\Qt6Sql.dll",
+    "bin\platforms\qwindows.dll",
+    "bin\sqldrivers\qsqlite.dll",
+    "bin\qt.conf"
+)) {
+    if (-not (Test-Path "$SourceDir\$Required")) { throw "Falta en el despliegue: $Required" }
+}
+if (-not (Test-Path "$SourceDir\bin\qml\QtQuick")) {
+    throw "Falta en el despliegue: bin\qml\QtQuick (módulos QML no desplegados)"
 }
 
 Copy-Item "$Root\packaging\LEEME.txt" "$SourceDir\LEEME.txt" -Force
@@ -74,6 +157,10 @@ if (Test-Path $ZipFile) { Remove-Item -Force $ZipFile }
 Compress-Archive -Path $SourceDir -DestinationPath $ZipFile -CompressionLevel Optimal
 
 Write-Host "==> Generando instalador NSIS para la versión $Version"
+$Makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+if (-not (Test-Path $Makensis)) { $Makensis = "$env:ProgramFiles\NSIS\makensis.exe" }
+if (-not (Test-Path $Makensis)) { $Makensis = "makensis" }
+
 & $Makensis "-DAPP_VERSION=$Version" "-DSOURCE_DIR=$SourceDir" "-DOUTPUT_FILE=$SetupFile" "$Root\packaging\catholic-formation.nsi"
 if ($LASTEXITCODE -ne 0) { throw "NSIS falló con código $LASTEXITCODE" }
 

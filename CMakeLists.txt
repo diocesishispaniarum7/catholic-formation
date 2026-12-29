@@ -151,12 +151,16 @@ set_target_properties(catholic-formation PROPERTIES
     OUTPUT_NAME "catholic-formation"
 )
 if(APPLE)
+    set_source_files_properties(assets/catholic-formation.icns PROPERTIES
+        MACOSX_PACKAGE_LOCATION "Resources")
+    target_sources(catholic-formation PRIVATE assets/catholic-formation.icns)
     set_target_properties(catholic-formation PROPERTIES
         MACOSX_BUNDLE TRUE
-        MACOSX_BUNDLE_GUI_IDENTIFIER "catholic-formation"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.diocesishispaniarum7.catholic-formation"
         MACOSX_BUNDLE_BUNDLE_NAME "Catholic Formation"
         MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+        MACOSX_BUNDLE_ICON_FILE "catholic-formation.icns"
     )
 endif()
 
@@ -181,7 +185,9 @@ endif()
 # packaging/deploy-windows.py + packaging/build-windows-installer.sh, que
 # generan la misma distribución en bin/ (exe, DLLs, plugins y qml/).
 # ---------------------------------------------------------------------------
-if(COMMAND qt_generate_deploy_qml_app_script)
+option(CATHOLIC_FORMATION_QT_DEPLOY
+    "Deploy Qt runtime (windeployqt/macdeployqt) during cmake --install" ON)
+if(CATHOLIC_FORMATION_QT_DEPLOY AND COMMAND qt_generate_deploy_qml_app_script)
     set(_cf_can_deploy FALSE)
     if(WIN32)
         find_program(WINDEPLOYQT_EXECUTABLE windeployqt
@@ -210,10 +216,10 @@ endif()
 # ---------------------------------------------------------------------------
 # CPack (multiplataforma)
 #
-# CPackConfig.cmake debe generarse en Linux, Windows y macOS porque release.yml
-# ejecuta `cpack --config build/CPackConfig.cmake` en los tres sistemas.
+# release.yml usa CPack para el DMG de macOS (DragNDrop) y los scripts oficiales
+# de packaging/ para Windows (NSIS propio + ZIP) y Linux (AppImage).
 # El instalador NSIS de marca «Catholic Formation» con menú Inicio -> Utilidades
-# se genera con packaging/build-windows-installer.sh (packaging/catholic-formation.nsi).
+# se genera con build-windows-installer.sh / .ps1 (packaging/catholic-formation.nsi).
 # ---------------------------------------------------------------------------
 set(CPACK_PACKAGE_NAME "catholic-formation")
 set(CPACK_PACKAGE_VENDOR "Juan Miguel Martin")

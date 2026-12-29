@@ -114,7 +114,9 @@ Todos los archivos y scripts de empaquetado viven en `packaging/` (no se usa una
 
   Compila en `build/appimage`, despliega con `linuxdeploy` + plugin Qt en una sola pasada (`NO_STRIP=1` para evitar el `strip` antiguo del plugin), verifica con `qmlimportscanner` que todos los módulos QML se resuelven dentro de la AppDir y genera `dist/catholic-formation-2.0.0-x86_64.AppImage` con `appimagetool`.
 
-- **CPack (CI multiplataforma y builds locales):**
+- **macOS (DMG nativo, en macOS con Qt oficial):** el DMG se genera con CPack `DragNDrop`. La aplicación incluye `Contents/Frameworks`, plugins y módulos QML vía `macdeployqt` (mediante `qt_generate_deploy_qml_app_script()`), e icono `assets/catholic-formation.icns`. `release.yml` lo produce automáticamente en `macos-latest`.
+
+- **CPack (builds locales multiplataforma):**
 
   ```bash
   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -122,12 +124,20 @@ Todos los archivos y scripts de empaquetado viven en `packaging/` (no se usa una
   cpack --config build/CPackConfig.cmake -C Release -B build/packages
   ```
 
-  Generadores por defecto: `NSIS;ZIP` en Windows, `DragNDrop` en macOS y `TGZ` en Linux. En Windows/macOS nativos se ejecuta `qt_generate_deploy_qml_app_script()` durante `install()` cuando hay `windeployqt`/`macdeployqt` disponible.
+  Generadores por defecto: `NSIS;ZIP` en Windows, `DragNDrop` en macOS y `TGZ` en Linux. En Windows/macOS nativos se ejecuta `qt_generate_deploy_qml_app_script()` durante `install()` cuando hay `windeployqt`/`macdeployqt` disponible (opción `CATHOLIC_FORMATION_QT_DEPLOY`, activada por defecto; `build-windows-installer.ps1` la desactiva para ejecutar él mismo `windeployqt` y dejar una estructura plana en `bin/`).
+
+### CI y Releases en GitHub Actions
+
+- **CI (`.github/workflows/ci.yml`):** compila con CMake (`preset ci`) y ejecuta `ctest` en `ubuntu-latest`, `windows-latest` (MSVC) y `macos-latest` con Qt `6.8.3` vía `jurplel/install-qt-action@v4` y `modules: 'qtshadertools'` (`qtbase` y `qtdeclarative` forman parte del paquete base de `aqt` y **no** se pasan en `modules`).
+- **Release (`.github/workflows/release.yml`):**
+  - Al hacer `git push origin vX.Y.Z` (tag `v*`), compila y prueba en los tres sistemas y publica **una única release** con los paquetes oficiales del proyecto: instalador NSIS + ZIP de Windows, AppImage de Linux, DMG de macOS y `SHA256SUMS.txt`.
+  - Publicación centralizada en un solo job (`publish`, con `concurrency` por tag) para evitar carreras al subir adjuntos. Si la release ya existe, conserva el título y las notas escritas a mano y solo reemplaza los archivos adjuntos.
+  - Permite ejecución manual (`workflow_dispatch`): sobre una **rama** (p. ej. `main`) compila, prueba y sube artefactos descargables del run **sin tocar ninguna release** (ideal para probar el empaquetado); sobre un **tag** publica/actualiza la release de ese tag.
 
 ## Estructura del proyecto
 
 - `src/`: código C++ (`main.cpp`, núcleo, modelos, Excel, i18n) y `src/qml/` (interfaz QML).
-- `assets/`: recursos gráficos e icono Windows (`programa_icon.ico`).
+- `assets/`: recursos gráficos e iconos Windows (`programa_icon.ico`) y macOS (`catholic-formation.icns`).
 - `tests/`: prueba de integración (`smoke_test.cpp`).
 - `packaging/`: `.desktop`, AppStream (`metainfo.xml`), icono Linux 256×256 (`catholic-formation.png`), script NSIS, `LEEME.txt`, `deploy-windows.py`, `version.rc.in` y scripts de empaquetado.
 - `docs/`: documentación adicional (capturas, etc.).

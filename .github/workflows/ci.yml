@@ -6,6 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.8.3'
+
 jobs:
   build-test:
     name: ${{ matrix.os }} / Qt ${{ matrix.qt }}
@@ -13,31 +19,74 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        qt: ['6.8.0']
+        include:
+          - os: ubuntu-latest
+            arch: linux_gcc_64
+            qt: '6.8.3'
+          - os: windows-latest
+            arch: win64_msvc2022_64
+            qt: '6.8.3'
+          - os: macos-latest
+            arch: clang_64
+            qt: '6.8.3'
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgl1-mesa-dev zlib1g-dev
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libegl1-mesa-dev zlib1g-dev
+
+      - name: Ensure Ninja on macOS
+        if: runner.os == 'macOS'
+        run: |
+          command -v ninja >/dev/null 2>&1 || brew install ninja
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ matrix.qt }}
+          arch: ${{ matrix.arch }}
           cache: true
-          modules: 'qtdeclarative qtshadertools'
+          # qtbase y qtdeclarative ya van en el paquete base de aqt; no se piden en modules.
+          modules: 'qtshadertools'
+
+      - name: Set up MSVC environment (vcvars64)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+          if (-not $vsPath) { throw "Visual Studio C++ workload not found" }
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+          $tmpBat = Join-Path $env:TEMP "ci-vcvars-$PID.bat"
+          Set-Content -Path $tmpBat -Value "@echo off`r`ncall `"$vcvars`" >nul`r`nset`r`n" -Encoding ASCII
+          try {
+              $lines = & cmd.exe /d /c $tmpBat
+          } finally {
+              Remove-Item $tmpBat -Force -ErrorAction SilentlyContinue
+          }
+          $out = @()
+          foreach ($line in $lines) {
+              $idx = $line.IndexOf('=')
+              if ($idx -gt 0) {
+                  $out += $line
+              }
+          }
+          [System.IO.File]::AppendAllLines($env:GITHUB_ENV, $out, [System.Text.UTF8Encoding]::new($false))
 
       - name: Configure
-        run: cmake --preset ci
+        shell: bash
+        run: cmake --preset ci -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR//\\//}"
 
       - name: Build
+        shell: bash
         run: cmake --build --preset ci --parallel
 
       - name: Test
+        shell: bash
         run: ctest --preset ci --output-on-failure

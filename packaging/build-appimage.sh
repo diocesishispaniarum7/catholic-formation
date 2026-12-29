@@ -17,6 +17,10 @@ OUTPUT="$DIST_DIR/catholic-formation-${VERSION}-x86_64.AppImage"
 
 mkdir -p "$WORK" "$DIST_DIR"
 
+if [[ -z "${CMAKE_PREFIX_PATH:-}" && -n "${QT_ROOT_DIR:-}" ]]; then
+    export CMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+fi
+
 echo "==> 1/5 Configurando y compilando (Release)"
 cmake -S "$ROOT" -B "$BUILD_DIR" \
     -DCMAKE_BUILD_TYPE=Release \
@@ -53,6 +57,12 @@ echo "==> 4/5 Desplegando Qt y módulos QML"
 # El plugin de Qt incluye un 'strip' antiguo que no reconoce secciones
 # .relr.dyn de toolchains modernos; NO_STRIP es una opción oficial del plugin.
 export NO_STRIP=1
+QMAKE_BIN="$(command -v qmake6 || command -v qmake-qt6 || command -v qmake || true)"
+if [[ -z "$QMAKE_BIN" ]]; then
+    echo "ERROR: no se encuentra qmake en PATH" >&2
+    exit 1
+fi
+export QMAKE="${QMAKE:-$QMAKE_BIN}"
 export APPIMAGE_EXTRACT_AND_RUN=1
 export QML_SOURCES_PATHS="$ROOT/src/qml"
 export EXTRA_PLATFORM_PLUGINS="libqoffscreen.so;libqminimal.so"
@@ -67,13 +77,24 @@ rm -rf "$WORK/squashfs-root"
     --plugin qt
 
 # Verificar que los imports QML se resuelven dentro de la propia AppDir
-# (no contra /usr/lib64/qt6/qml del equipo que construye).
-QMAKE_BIN="$(command -v qmake6 || command -v qmake-qt6 || command -v qmake)"
-QT_LIBEXECS="$("$QMAKE_BIN" -query QT_HOST_LIBEXECS 2>/dev/null || true)"
-if [[ -z "$QT_LIBEXECS" || ! -d "$QT_LIBEXECS" ]]; then
-    QT_LIBEXECS="$("$QMAKE_BIN" -query QT_INSTALL_LIBEXECS)"
+# (no contra los módulos QML del sistema que construye).
+QMAKE_PREFIX="$("$QMAKE_BIN" -query QT_INSTALL_PREFIX 2>/dev/null || true)"
+IMPORT_SCANNER=""
+for candidate in \
+    "$("$QMAKE_BIN" -query QT_HOST_LIBEXECS 2>/dev/null)/qmlimportscanner" \
+    "$("$QMAKE_BIN" -query QT_INSTALL_LIBEXECS 2>/dev/null)/qmlimportscanner" \
+    "$(dirname "$QMAKE_BIN")/../libexec/qmlimportscanner" \
+    "${QMAKE_PREFIX}/libexec/qmlimportscanner" \
+    "$(dirname "$QMAKE_BIN")/qmlimportscanner"; do
+    if [[ -n "$candidate" && -x "$candidate" ]]; then
+        IMPORT_SCANNER="$candidate"
+        break
+    fi
+done
+if [[ -z "$IMPORT_SCANNER" ]]; then
+    echo "ERROR: no se encuentra qmlimportscanner para verificar los módulos QML" >&2
+    exit 1
 fi
-IMPORT_SCANNER="$QT_LIBEXECS/qmlimportscanner"
 if [[ -x "$IMPORT_SCANNER" ]]; then
     python3 - "$IMPORT_SCANNER" "$APPDIR" <<'PY'
 import json
