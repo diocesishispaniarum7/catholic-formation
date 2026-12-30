@@ -173,7 +173,10 @@ if (-not $Makensis) {
 }
 Write-Host "==> Usando makensis: $Makensis"
 
-& $Makensis "-DAPP_VERSION=$Version" "-DSOURCE_DIR=$SourceDir" "-DOUTPUT_FILE=$SetupFile" "$Root\packaging\catholic-formation.nsi"
+# NSIS espera rutas coherentes para "${SOURCE_DIR}/*": usamos "/" (como en Linux)
+$SourceDirNsis = $SourceDir -replace "\\", "/"
+$SetupFileNsis = $SetupFile -replace "\\", "/"
+& $Makensis "-DAPP_VERSION=$Version" "-DSOURCE_DIR=$SourceDirNsis" "-DOUTPUT_FILE=$SetupFileNsis" "$Root\packaging\catholic-formation.nsi"
 if ($LASTEXITCODE -ne 0) { throw "NSIS falló con código $LASTEXITCODE" }
 
 foreach ($artifact in @($SetupFile, $ZipFile)) {
