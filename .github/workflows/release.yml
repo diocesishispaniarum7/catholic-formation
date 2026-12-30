@@ -1,10 +1,9 @@
 name: Release
 
-# Publica los paquetes oficiales del proyecto en GitHub Releases:
+# Publica los paquetes oficiales del proyecto (Windows y Linux) en GitHub Releases:
 #   - Windows: instalador NSIS propio (catholic-formation-<ver>-win64-setup.exe) y ZIP.
 #   - Linux:   AppImage (catholic-formation-<ver>-x86_64.AppImage).
-#   - macOS:   DMG Universal/app-bundle de CPack (catholic-formation-<ver>-macos.dmg).
-#   - SHA256SUMS.txt con las huellas SHA-256 de los 4 archivos.
+#   - SHA256SUMS.txt con las huellas SHA-256 de los 3 archivos.
 #
 # Se dispara al subir un tag v* (push) y también manualmente (workflow_dispatch):
 #   - Si se ejecuta eligiendo un tag como ref, publica/actualiza esa release.
@@ -25,9 +24,6 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  QT_VERSION: '6.8.3'
-
 jobs:
   package-windows:
     name: package-windows (NSIS + ZIP)
@@ -36,10 +32,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Install zlib (MSVC static, x64-windows-static-md)
+        shell: pwsh
+        env:
+          VCPKG_DISABLE_METRICS: '1'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vcpkgExe = Join-Path $env:VCPKG_INSTALLATION_ROOT "vcpkg.exe"
+          & $vcpkgExe install zlib:x64-windows-static-md --disable-metrics
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install zlib falló ($LASTEXITCODE)" }
+
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: ${{ env.QT_VERSION }}
+          version: '6.8.3'
           arch: win64_msvc2022_64
           cache: true
           # qtbase y qtdeclarative ya están en el paquete base de Qt.
@@ -47,6 +53,8 @@ jobs:
 
       - name: Build and run tests (MSVC)
         shell: pwsh
+        env:
+          VCPKG_DISABLE_METRICS: '1'
         run: |
           $ErrorActionPreference = "Stop"
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -61,13 +69,16 @@ jobs:
               Remove-Item $tmpBat -Force -ErrorAction SilentlyContinue
           }
           foreach ($line in $lines) {
+              if ($null -eq $line) { continue }
               $idx = $line.IndexOf('=')
               if ($idx -gt 0) {
                   [System.Environment]::SetEnvironmentVariable($line.Substring(0, $idx), $line.Substring($idx + 1), 'Process')
               }
           }
-          $qtPrefix = $env:QT_ROOT_DIR -replace '\\', '/'
-          cmake --preset ci "-DCMAKE_PREFIX_PATH=$qtPrefix"
+          $qtPrefix = ($env:QT_ROOT_DIR -replace '\\', '/')
+          $vcpkgRoot = ($env:VCPKG_INSTALLATION_ROOT -replace '\\', '/')
+          $prefix = "$qtPrefix;$vcpkgRoot/installed/x64-windows-static-md"
+          cmake --preset ci "-DCMAKE_PREFIX_PATH=$prefix" -DZLIB_USE_STATIC_LIBS=ON
           if ($LASTEXITCODE -ne 0) { throw "cmake configure falló" }
           cmake --build --preset ci --parallel
           if ($LASTEXITCODE -ne 0) { throw "cmake build falló" }
@@ -78,8 +89,11 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $env:CMAKE_PREFIX_PATH = $env:QT_ROOT_DIR
+          $qtPrefix = ($env:QT_ROOT_DIR -replace '\\', '/')
+          $vcpkgRoot = ($env:VCPKG_INSTALLATION_ROOT -replace '\\', '/')
+          $env:CMAKE_PREFIX_PATH = "$qtPrefix;$vcpkgRoot/installed/x64-windows-static-md"
           powershell -ExecutionPolicy Bypass -File packaging\build-windows-installer.ps1
+          if ($LASTEXITCODE -ne 0) { throw "build-windows-installer.ps1 falló ($LASTEXITCODE)" }
 
       - name: Smoke-test packaged executable (offscreen)
         shell: pwsh
@@ -135,7 +149,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: ${{ env.QT_VERSION }}
+          version: '6.8.3'
           arch: linux_gcc_64
           cache: true
           modules: 'qtshadertools'
@@ -190,101 +204,12 @@ jobs:
           if-no-files-found: error
           path: dist/catholic-formation-*-x86_64.AppImage
 
-  package-macos:
-    name: package-macos (DMG)
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Ensure Ninja on macOS
-        run: command -v ninja >/dev/null 2>&1 || brew install ninja
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          arch: clang_64
-          cache: true
-          modules: 'qtshadertools'
-
-      - name: Build and run tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake --preset ci -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
-          cmake --build --preset ci --parallel
-          ctest --preset ci --output-on-failure
-
-      - name: Package DMG with CPack DragNDrop
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          cmake -S . -B build/package-macos -G Ninja \
-              -DCMAKE_BUILD_TYPE=Release \
-              -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
-          cmake --build build/package-macos --parallel
-          cpack --config build/package-macos/CPackConfig.cmake -C Release -B dist
-
-      - name: Verify DMG contents and self-contained app bundle
-        shell: bash
-        run: |
-          set -euo pipefail
-          DMG="$(ls dist/catholic-formation-*-macos.dmg | head -n1)"
-          MOUNT_DIR="$(mktemp -d)"
-          TEST_HOME="$(mktemp -d)"
-          cleanup() {
-              hdiutil detach "$MOUNT_DIR" -quiet || true
-              rm -rf "$MOUNT_DIR" "$TEST_HOME"
-          }
-          trap cleanup EXIT
-
-          hdiutil attach "$DMG" -mountpoint "$MOUNT_DIR" -nobrowse -readonly
-          APP="$(ls -d "$MOUNT_DIR"/*.app | head -n1)"
-          test -d "$APP/Contents/Frameworks" || { echo "ERROR: falta Contents/Frameworks en $APP" >&2; exit 1; }
-          test -f "$APP/Contents/Resources/catholic-formation.icns" || { echo "ERROR: falta icono .icns en el bundle" >&2; exit 1; }
-
-          BIN="$(ls "$APP/Contents/MacOS/"* | head -n1)"
-          otool -L "$BIN"
-          BAD_LINKS="$(otool -L "$BIN" | awk '/^\t/ {print $1}' | grep -E '^/Users|^/opt/homebrew|^/usr/local' || true)"
-          if [ -n "$BAD_LINKS" ]; then
-              echo "ERROR: el binario enlaza bibliotecas externas al bundle:" >&2
-              echo "$BAD_LINKS" >&2
-              exit 1
-          fi
-
-          set +e
-          env -u DYLD_LIBRARY_PATH HOME="$TEST_HOME" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-              "$BIN" >"$TEST_HOME/out.log" 2>"$TEST_HOME/err.log" &
-          PID=$!
-          sleep 12
-          if kill -0 "$PID" 2>/dev/null; then
-              echo "OK: la app del DMG arranca y sigue ejecutándose a los 12 s."
-              kill "$PID" 2>/dev/null || true
-              wait "$PID" 2>/dev/null || true
-          else
-              wait "$PID"
-              rc=$?
-              cat "$TEST_HOME/err.log" || true
-              echo "ERROR: la app del DMG salió antes de tiempo (rc=$rc)" >&2
-              exit 1
-          fi
-
-      - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-macos
-          if-no-files-found: error
-          path: dist/catholic-formation-*-macos.dmg
-
   publish:
     name: publish-github-release
     if: github.ref_type == 'tag'
     needs:
       - package-windows
       - package-linux
-      - package-macos
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts from build jobs
@@ -305,7 +230,6 @@ jobs:
               "catholic-formation-${VERSION}-win64-setup.exe"
               "catholic-formation-${VERSION}-win64.zip"
               "catholic-formation-${VERSION}-x86_64.AppImage"
-              "catholic-formation-${VERSION}-macos.dmg"
           )
           cd dist
           for f in "${FILES[@]}"; do
@@ -330,7 +254,6 @@ jobs:
               "catholic-formation-${VERSION}-win64-setup.exe"
               "catholic-formation-${VERSION}-win64.zip"
               "catholic-formation-${VERSION}-x86_64.AppImage"
-              "catholic-formation-${VERSION}-macos.dmg"
               "SHA256SUMS.txt"
           )
 

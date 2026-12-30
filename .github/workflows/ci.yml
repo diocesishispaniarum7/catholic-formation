@@ -9,8 +9,11 @@ on:
 permissions:
   contents: read
 
-env:
-  QT_VERSION: '6.8.3'
+# Concurrencia por rama/PR: un push nuevo cancela el run antiguo del mismo ref
+# (ahorra minutos de macOS y evita competir por runners en cola).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-test:
@@ -26,9 +29,6 @@ jobs:
           - os: windows-latest
             arch: win64_msvc2022_64
             qt: '6.8.3'
-          - os: macos-latest
-            arch: clang_64
-            qt: '6.8.3'
 
     steps:
       - name: Checkout
@@ -40,10 +40,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libgl1-mesa-dev libegl1-mesa-dev zlib1g-dev
 
-      - name: Ensure Ninja on macOS
-        if: runner.os == 'macOS'
+      - name: Install zlib (MSVC static, x64-windows-static-md)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VCPKG_DISABLE_METRICS: '1'
         run: |
-          command -v ninja >/dev/null 2>&1 || brew install ninja
+          $ErrorActionPreference = "Stop"
+          $vcpkgExe = Join-Path $env:VCPKG_INSTALLATION_ROOT "vcpkg.exe"
+          & $vcpkgExe install zlib:x64-windows-static-md --disable-metrics
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install zlib falló ($LASTEXITCODE)" }
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -70,18 +76,29 @@ jobs:
           } finally {
               Remove-Item $tmpBat -Force -ErrorAction SilentlyContinue
           }
-          $out = @()
+          $envLines = [System.Collections.Generic.List[string]]::new()
           foreach ($line in $lines) {
+              if ($null -eq $line) { continue }
               $idx = $line.IndexOf('=')
               if ($idx -gt 0) {
-                  $out += $line
+                  $envLines.Add($line)
               }
           }
-          [System.IO.File]::AppendAllLines($env:GITHUB_ENV, $out, [System.Text.UTF8Encoding]::new($false))
+          [System.IO.File]::AppendAllLines($env:GITHUB_ENV, $envLines)
 
       - name: Configure
         shell: bash
-        run: cmake --preset ci -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR//\\//}"
+        run: |
+          set -euo pipefail
+          qt_prefix="${QT_ROOT_DIR//\\//}"
+          prefix="$qt_prefix"
+          extra_args=()
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+              vcpkg_root="${VCPKG_INSTALLATION_ROOT//\\//}"
+              prefix="$qt_prefix;$vcpkg_root/installed/x64-windows-static-md"
+              extra_args+=("-DZLIB_USE_STATIC_LIBS=ON")
+          fi
+          cmake --preset ci -DCMAKE_PREFIX_PATH="$prefix" "${extra_args[@]}"
 
       - name: Build
         shell: bash

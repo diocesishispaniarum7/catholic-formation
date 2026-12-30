@@ -63,7 +63,8 @@ if (-not $SkipBuild) {
         "-B", $BuildDir,
         "-DCMAKE_BUILD_TYPE=Release",
         "-DBUILD_TESTING=OFF",
-        "-DCATHOLIC_FORMATION_QT_DEPLOY=OFF"
+        "-DCATHOLIC_FORMATION_QT_DEPLOY=OFF",
+        "-DZLIB_USE_STATIC_LIBS=ON"
     )
     $PrefixPath = if ($env:CMAKE_PREFIX_PATH) { $env:CMAKE_PREFIX_PATH } elseif ($env:QT_ROOT_DIR) { $env:QT_ROOT_DIR } else { "" }
     if ($PrefixPath) { $CmakeArgs += "-DCMAKE_PREFIX_PATH=$PrefixPath" }

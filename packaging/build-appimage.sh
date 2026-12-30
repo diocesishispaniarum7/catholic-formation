@@ -62,7 +62,53 @@ if [[ -z "$QMAKE_BIN" ]]; then
     echo "ERROR: no se encuentra qmake en PATH" >&2
     exit 1
 fi
-export QMAKE="${QMAKE:-$QMAKE_BIN}"
+# Qt oficial (aqt) incluye drivers SQL de terceros (Mimer, ODBC, PostgreSQL…)
+# cuyas bibliotecas cliente no existen en el sistema de build, y
+# linuxdeploy-plugin-qt despliega todo lo que haya en plugins/sqldrivers.
+# La aplicación solo usa SQLite: exponemos a linuxdeploy un qmake wrapper que
+# redirige QT_INSTALL_PLUGINS a una vista filtrada (todo igual salvo sqldrivers,
+# que solo contiene libqsqlite.so), sin modificar el árbol de Qt original.
+REAL_QMAKE="$QMAKE_BIN"
+QT_PLUGINS_SRC="$("$REAL_QMAKE" -query QT_INSTALL_PLUGINS)"
+FILTERED_QT_PLUGINS="$WORK/qt-plugins"
+rm -rf "$FILTERED_QT_PLUGINS" "$WORK/qmake-wrapper"
+mkdir -p "$FILTERED_QT_PLUGINS" "$WORK/qmake-wrapper"
+
+for plugin_dir in "$QT_PLUGINS_SRC"/*; do
+    [[ -e "$plugin_dir" ]] || continue
+    name="$(basename "$plugin_dir")"
+    if [[ "$name" == "sqldrivers" ]]; then
+        mkdir -p "$FILTERED_QT_PLUGINS/sqldrivers"
+        for drv in "$plugin_dir"/libqsqlite.so; do
+            if [[ -e "$drv" ]]; then
+                ln -s "$drv" "$FILTERED_QT_PLUGINS/sqldrivers/$(basename "$drv")"
+            fi
+        done
+    else
+        ln -s "$plugin_dir" "$FILTERED_QT_PLUGINS/$name"
+    fi
+done
+
+{
+    echo '#!/usr/bin/env bash'
+    printf 'REAL_QMAKE=%q\n' "$REAL_QMAKE"
+    printf 'FILTERED_PLUGINS=%q\n' "$FILTERED_QT_PLUGINS"
+    cat <<'EOF'
+out="$(env -u LD_LIBRARY_PATH "$REAL_QMAKE" "$@")" || exit $?
+if [[ " $* " == *" -query "* ]]; then
+    while IFS= read -r line; do
+        case "$line" in
+            QT_INSTALL_PLUGINS:*) printf 'QT_INSTALL_PLUGINS:%s\n' "$FILTERED_PLUGINS" ;;
+            *) printf '%s\n' "$line" ;;
+        esac
+    done <<< "$out"
+else
+    printf '%s\n' "$out"
+fi
+EOF
+} > "$WORK/qmake-wrapper/qmake"
+chmod +x "$WORK/qmake-wrapper/qmake"
+export QMAKE="$WORK/qmake-wrapper/qmake"
 export APPIMAGE_EXTRACT_AND_RUN=1
 export QML_SOURCES_PATHS="$ROOT/src/qml"
 export EXTRA_PLATFORM_PLUGINS="libqoffscreen.so;libqminimal.so"
