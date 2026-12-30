@@ -155,7 +155,27 @@ Copy-Item "$Root\LICENSE" "$SourceDir\LICENSE.txt" -Force
 
 Write-Host "==> Creando ZIP"
 if (Test-Path $ZipFile) { Remove-Item -Force $ZipFile }
-Compress-Archive -Path $SourceDir -DestinationPath $ZipFile -CompressionLevel Optimal
+# Usamos ZipArchive con rutas relativas '/' (Compress-Archive en Windows PowerShell 5.1 usa '\\').
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$ZipStream = [System.IO.File]::Open($ZipFile, [System.IO.FileMode]::CreateNew)
+try {
+    $Archive = New-Object System.IO.Compression.ZipArchive($ZipStream, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $ParentDir = Split-Path -Parent $SourceDir
+        $Files = Get-ChildItem -Path $SourceDir -Recurse -File | Sort-Object FullName
+        foreach ($File in $Files) {
+            $EntryName = $File.FullName.Substring($ParentDir.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $Archive, $File.FullName, $EntryName, [System.IO.Compression.CompressionLevel]::Optimal
+            ) | Out-Null
+        }
+    } finally {
+        $Archive.Dispose()
+    }
+} finally {
+    $ZipStream.Dispose()
+}
 
 Write-Host "==> Generando instalador NSIS para la versión $Version"
 $Makensis = $null
