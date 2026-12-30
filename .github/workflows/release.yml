@@ -85,6 +85,27 @@ jobs:
           ctest --preset ci --output-on-failure
           if ($LASTEXITCODE -ne 0) { throw "ctest falló" }
 
+      - name: Install NSIS (if not already present)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $candidates = @(
+              "${env:ProgramFiles(x86)}\NSIS\makensis.exe",
+              "$env:ProgramFiles\NSIS\makensis.exe",
+              "$env:ProgramData\chocolatey\bin\makensis.exe"
+          )
+          $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $found) {
+              $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+              if ($cmd) { $found = $cmd.Source }
+          }
+          if ($found) {
+              Write-Host "NSIS ya disponible en: $found"
+          } else {
+              choco install nsis --yes --no-progress --limit-output
+              if ($LASTEXITCODE -ne 0) { throw "choco install nsis falló ($LASTEXITCODE)" }
+          }
+
       - name: Package NSIS installer and ZIP
         shell: pwsh
         run: |

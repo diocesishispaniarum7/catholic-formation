@@ -1,4 +1,4 @@
-# Genera el instalador NSIS y el ZIP de Catholic Formation en Windows nativo.
+﻿# Genera el instalador NSIS y el ZIP de Catholic Formation en Windows nativo.
 #
 # Uso (PowerShell, desde la raíz del proyecto):
 #   powershell -ExecutionPolicy Bypass -File packaging\build-windows-installer.ps1 [-SkipBuild]
@@ -158,9 +158,20 @@ if (Test-Path $ZipFile) { Remove-Item -Force $ZipFile }
 Compress-Archive -Path $SourceDir -DestinationPath $ZipFile -CompressionLevel Optimal
 
 Write-Host "==> Generando instalador NSIS para la versión $Version"
-$Makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
-if (-not (Test-Path $Makensis)) { $Makensis = "$env:ProgramFiles\NSIS\makensis.exe" }
-if (-not (Test-Path $Makensis)) { $Makensis = "makensis" }
+$Makensis = $null
+$Cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+if ($Cmd) { $Makensis = $Cmd.Source }
+foreach ($Candidate in @(
+    "${env:ProgramFiles(x86)}\NSIS\makensis.exe",
+    "$env:ProgramFiles\NSIS\makensis.exe",
+    "$env:ProgramData\chocolatey\bin\makensis.exe"
+)) {
+    if (-not $Makensis -and (Test-Path $Candidate)) { $Makensis = $Candidate }
+}
+if (-not $Makensis) {
+    throw "makensis (NSIS) no encontrado. Instala NSIS (p. ej. 'choco install nsis' o desde https://nsis.sourceforge.io/) y vuelve a ejecutar."
+}
+Write-Host "==> Usando makensis: $Makensis"
 
 & $Makensis "-DAPP_VERSION=$Version" "-DSOURCE_DIR=$SourceDir" "-DOUTPUT_FILE=$SetupFile" "$Root\packaging\catholic-formation.nsi"
 if ($LASTEXITCODE -ne 0) { throw "NSIS falló con código $LASTEXITCODE" }
