@@ -225,7 +225,11 @@ Section "Application" SEC_APP
   !insertmacro RemoveOldShortcuts
 
   SetOutPath "$INSTDIR"
+!ifdef WIN_NATIVE
+  File /r "${SOURCE_DIR}\*"
+!else
   File /r "${SOURCE_DIR}/*"
+!endif
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   ; All-users shortcuts: Desktop and Start Menu -> Utilidades.
