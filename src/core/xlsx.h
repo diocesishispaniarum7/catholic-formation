@@ -9,6 +9,11 @@
 /// (només zlib per descomprimir els fitxers generats per Excel/LibreOffice).
 namespace xlsx {
 
+/// Prefix comú dels errors d'obertura per poder-los traduir sense acoblar-se
+/// a la llista completa de missatges interns.
+inline const QString kOpenErrorPrefix =
+    QStringLiteral("No s'ha pogut obrir el fitxer: ");
+
 struct Sheet {
     QStringList headers;
     QVector<QStringList> rows;

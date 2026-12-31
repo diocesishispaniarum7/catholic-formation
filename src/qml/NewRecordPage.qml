@@ -47,13 +47,10 @@ Item {
         anchors.fill: parent
         spacing: 8
 
-        Label {
+        StatusMessage {
             Layout.fillWidth: true
             text: page.message
-            color: page.messageOk ? Theme.success : Theme.danger
-            font.bold: true
-            visible: text !== ""
-            wrapMode: Text.WordWrap
+            ok: page.messageOk
         }
 
         RecordForm {

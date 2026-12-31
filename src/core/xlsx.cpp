@@ -223,6 +223,9 @@ quint32 read32(const QByteArray& data, int offset)
 
 QByteArray inflateRaw(const QByteArray& input, QString* error)
 {
+    // Límite por entrada para que un archivo comprimido no agote la memoria.
+    constexpr qsizetype kMaxUncompressedBytes = 256 * 1024 * 1024;
+
     z_stream stream{};
     if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) {
         *error = QStringLiteral("No s'ha pogut inicialitzar zlib.");
@@ -243,9 +246,11 @@ QByteArray inflateRaw(const QByteArray& input, QString* error)
         if (result == Z_STREAM_END) {
             break;
         }
-        if (result != Z_OK) {
+        if (result != Z_OK || out.size() > kMaxUncompressedBytes) {
             inflateEnd(&stream);
-            *error = QStringLiteral("El fitxer XLSX conté dades comprimides no vàlides.");
+            *error = out.size() > kMaxUncompressedBytes
+                         ? QStringLiteral("El fitxer XLSX és massa gran per importar-lo.")
+                         : QStringLiteral("El fitxer XLSX conté dades comprimides no vàlides.");
             return {};
         }
     }
@@ -278,21 +283,21 @@ bool extractEntry(const QByteArray& archive, const QString& entryName,
 
     const quint16 entries = read16(archive, eocd + 10);
     const quint32 centralOffset = read32(archive, eocd + 16);
-    int position = int(centralOffset);
+    qint64 position = qint64(centralOffset);
 
     for (quint16 i = 0; i < entries; ++i) {
-        if (position < 0 || position + 46 > archive.size()
-            || read32(archive, position) != 0x02014b50u) {
+        if (position + 46 > archive.size()
+            || read32(archive, int(position)) != 0x02014b50u) {
             *error = QStringLiteral("El directori del fitxer XLSX és incorrecte.");
             return false;
         }
 
-        const quint16 method = read16(archive, position + 10);
-        const quint32 compressedSize = read32(archive, position + 20);
-        const quint16 nameSize = read16(archive, position + 28);
-        const quint16 extraSize = read16(archive, position + 30);
-        const quint16 commentSize = read16(archive, position + 32);
-        const quint32 localOffset = read32(archive, position + 42);
+        const quint16 method = read16(archive, int(position) + 10);
+        const quint32 compressedSize = read32(archive, int(position) + 20);
+        const quint16 nameSize = read16(archive, int(position) + 28);
+        const quint16 extraSize = read16(archive, int(position) + 30);
+        const quint16 commentSize = read16(archive, int(position) + 32);
+        const quint32 localOffset = read32(archive, int(position) + 42);
 
         if (position + 46 + nameSize > archive.size()) {
             *error = QStringLiteral("El directori del fitxer XLSX és incorrecte.");
@@ -301,26 +306,27 @@ bool extractEntry(const QByteArray& archive, const QString& entryName,
         const QString name = QString::fromUtf8(
             archive.constData() + position + 46, nameSize);
 
-        const int local = int(localOffset);
-        if (local < 0 || local + 30 > archive.size()
-            || read32(archive, local) != 0x04034b50u) {
-            *error = QStringLiteral("Una entrada del fitxer XLSX és incorrecta.");
-            return false;
-        }
-        const quint16 localNameSize = read16(archive, local + 26);
-        const quint16 localExtraSize = read16(archive, local + 28);
-        const int dataStart = local + 30 + localNameSize + localExtraSize;
-        if (dataStart + int(compressedSize) > archive.size()) {
-            *error = QStringLiteral("Una entrada del fitxer XLSX és incorrecta.");
-            return false;
-        }
-
         if (name == entryName) {
+            const qint64 local = qint64(localOffset);
+            if (local + 30 > archive.size()
+                || read32(archive, int(local)) != 0x04034b50u) {
+                *error = QStringLiteral("Una entrada del fitxer XLSX és incorrecta.");
+                return false;
+            }
+            const quint16 localNameSize = read16(archive, int(local) + 26);
+            const quint16 localExtraSize = read16(archive, int(local) + 28);
+            const qint64 dataStart =
+                local + 30 + localNameSize + localExtraSize;
+            if (dataStart < 0
+                || dataStart + qint64(compressedSize) > archive.size()) {
+                *error = QStringLiteral("Una entrada del fitxer XLSX és incorrecta.");
+                return false;
+            }
             if (result == nullptr) {
                 return true;
             }
             const QByteArray compressed =
-                archive.mid(dataStart, int(compressedSize));
+                archive.mid(int(dataStart), int(compressedSize));
             if (method == 0) {
                 *result = compressed;
                 return true;
@@ -340,9 +346,10 @@ bool extractEntry(const QByteArray& archive, const QString& entryName,
     return false;
 }
 
-QStringList readSharedStrings(const QByteArray& xmlData)
+bool readSharedStrings(const QByteArray& xmlData, QStringList* strings,
+                       QString* error)
 {
-    QStringList strings;
+    strings->clear();
     QXmlStreamReader xml(xmlData);
     QString current;
     bool inside = false;
@@ -357,30 +364,44 @@ QStringList readSharedStrings(const QByteArray& xmlData)
                 current += xml.readElementText();
             }
         } else if (xml.isEndElement() && xml.name() == QLatin1String("si")) {
-            strings.append(current);
+            strings->append(current);
             inside = false;
         }
     }
-    return strings;
+    if (xml.hasError()) {
+        *error = QStringLiteral("Les cadenes compartides del XLSX no són XML vàlid.");
+        return false;
+    }
+    return true;
 }
 
 int columnIndex(const QString& reference)
 {
+    // XFD és l'última columna d'Excel (16.384 columnes). Les referències que
+    // la superen no són vàlides i s'ignoren sense desbordar ni reservar memòria.
+    constexpr int kMaxColumns = 16384;
     int index = 0;
+    int letters = 0;
     for (const QChar character : reference) {
         const ushort code = character.toUpper().unicode();
         if (code < 'A' || code > 'Z') {
             break;
         }
+        if (++letters > 5) {
+            return -1;
+        }
         index = index * 26 + int(code - 'A' + 1);
+        if (index > kMaxColumns) {
+            return -1;
+        }
     }
     return index - 1;
 }
 
-QVector<QStringList> readRows(const QByteArray& xmlData,
-                              const QStringList& sharedStrings)
+bool readRows(const QByteArray& xmlData, const QStringList& sharedStrings,
+              QVector<QStringList>* rows, QString* error)
 {
-    QVector<QStringList> rows;
+    rows->clear();
     QXmlStreamReader xml(xmlData);
 
     QStringList row;
@@ -437,13 +458,17 @@ QVector<QStringList> readRows(const QByteArray& xmlData,
             if (xml.name() == QLatin1String("c") && inRow) {
                 flushCell();
             } else if (xml.name() == QLatin1String("row") && inRow) {
-                rows.append(row);
+                rows->append(row);
                 inRow = false;
             }
         }
     }
 
-    return rows;
+    if (xml.hasError()) {
+        *error = QStringLiteral("El full de càlcul del XLSX conté XML no vàlid.");
+        return false;
+    }
+    return true;
 }
 
 bool isRowEmpty(const QStringList& row)
@@ -558,35 +583,43 @@ QByteArray exportSheet(const Sheet& sheet, const QString& sheetName)
 
 bool importSheet(const QString& path, Sheet* sheet, QString* error)
 {
-    error->clear();
+    QString localError;
+    QString* const err = error != nullptr ? error : &localError;
+    err->clear();
+
+    if (sheet == nullptr) {
+        *err = QStringLiteral("El full de càlcul és buit.");
+        return false;
+    }
     sheet->headers.clear();
     sheet->rows.clear();
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        *error = QStringLiteral("No s'ha pogut obrir el fitxer: %1")
-                     .arg(file.errorString());
+        *err = kOpenErrorPrefix + file.errorString();
         return false;
     }
     const QByteArray archive = file.readAll();
 
+    // Preferim sheet1.xml; si no existeix, agafem el primer full del fitxer.
     QString sheetName;
     {
-        QString entryError;
-        // Preferim sheet1.xml; si no existeix, agafem el primer full.
+        QString probeError;
         if (extractEntry(archive, QStringLiteral("xl/worksheets/sheet1.xml"),
-                         nullptr, &entryError)) {
+                         nullptr, &probeError)) {
             sheetName = QStringLiteral("xl/worksheets/sheet1.xml");
         }
     }
 
     QByteArray sheetXml;
     if (!sheetName.isEmpty()) {
-        extractEntry(archive, sheetName, &sheetXml, error);
+        if (!extractEntry(archive, sheetName, &sheetXml, err)) {
+            return false;
+        }
     } else {
         // Recorregut senzill del directori central per trobar un full.
         if (archive.size() < 22) {
-            *error = QStringLiteral("El fitxer no és un XLSX vàlid.");
+            *err = QStringLiteral("El fitxer no és un XLSX vàlid.");
             return false;
         }
         const int searchStart = std::max(0, int(archive.size()) - 65557);
@@ -600,18 +633,20 @@ bool importSheet(const QString& path, Sheet* sheet, QString* error)
             }
         }
         if (eocd < 0) {
-            *error = QStringLiteral("El fitxer no és un XLSX vàlid.");
+            *err = QStringLiteral("El fitxer no és un XLSX vàlid.");
             return false;
         }
         const quint16 entries = read16(archive, eocd + 10);
-        int position = int(read32(archive, eocd + 16));
+        qint64 position = qint64(read32(archive, eocd + 16));
         for (quint16 i = 0; i < entries; ++i) {
-            if (position + 46 > archive.size()) {
-                break;
+            if (position + 46 > archive.size()
+                || read32(archive, int(position)) != 0x02014b50u) {
+                *err = QStringLiteral("El directori del fitxer XLSX és incorrecte.");
+                return false;
             }
-            const quint16 nameSize = read16(archive, position + 28);
-            const quint16 extraSize = read16(archive, position + 30);
-            const quint16 commentSize = read16(archive, position + 32);
+            const quint16 nameSize = read16(archive, int(position) + 28);
+            const quint16 extraSize = read16(archive, int(position) + 30);
+            const quint16 commentSize = read16(archive, int(position) + 32);
             const QString name = QString::fromUtf8(
                 archive.constData() + position + 46, nameSize);
             if (name.startsWith(QStringLiteral("xl/worksheets/"))
@@ -622,21 +657,33 @@ bool importSheet(const QString& path, Sheet* sheet, QString* error)
             position += 46 + nameSize + extraSize + commentSize;
         }
         if (sheetName.isEmpty()) {
-            *error = QStringLiteral("El fitxer no conté cap full de càlcul.");
+            *err = QStringLiteral("El fitxer no conté cap full de càlcul.");
             return false;
         }
-        extractEntry(archive, sheetName, &sheetXml, error);
+        if (!extractEntry(archive, sheetName, &sheetXml, err)) {
+            return false;
+        }
     }
 
-    QString ignoredError;
-    QByteArray sharedXml;
     QStringList sharedStrings;
-    if (extractEntry(archive, QStringLiteral("xl/sharedStrings.xml"),
-                     &sharedXml, &ignoredError)) {
-        sharedStrings = readSharedStrings(sharedXml);
+    {
+        QByteArray sharedXml;
+        QString probeError;
+        if (extractEntry(archive, QStringLiteral("xl/sharedStrings.xml"),
+                         nullptr, &probeError)) {
+            if (!extractEntry(archive, QStringLiteral("xl/sharedStrings.xml"),
+                              &sharedXml, err)
+                || !readSharedStrings(sharedXml, &sharedStrings, err)) {
+                return false;
+            }
+        }
     }
 
-    const QVector<QStringList> rawRows = readRows(sheetXml, sharedStrings);
+    QVector<QStringList> rawRows;
+    if (!readRows(sheetXml, sharedStrings, &rawRows, err)) {
+        return false;
+    }
+
     int headerIndex = -1;
     for (int i = 0; i < rawRows.size(); ++i) {
         if (!isRowEmpty(rawRows.at(i))) {
@@ -645,7 +692,7 @@ bool importSheet(const QString& path, Sheet* sheet, QString* error)
         }
     }
     if (headerIndex < 0) {
-        *error = QStringLiteral("El full de càlcul és buit.");
+        *err = QStringLiteral("El full de càlcul és buit.");
         return false;
     }
 
@@ -663,11 +710,14 @@ bool importSheet(const QString& path, Sheet* sheet, QString* error)
         while (row.size() < sheet->headers.size()) {
             row.append(QString());
         }
+        if (row.size() > sheet->headers.size()) {
+            row.resize(sheet->headers.size());
+        }
         sheet->rows.append(row);
     }
 
     if (sheet->headers.isEmpty()) {
-        *error = QStringLiteral("El full de càlcul no té capçaleres.");
+        *err = QStringLiteral("El full de càlcul no té capçaleres.");
         return false;
     }
     return true;

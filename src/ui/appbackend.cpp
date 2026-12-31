@@ -2,27 +2,19 @@
 
 #include "config.h"
 #include "database.h"
+#include "formdocument.h"
 #include "i18n.h"
+#include "importmapper.h"
 #include "optionsstore.h"
 #include "peopletablemodel.h"
 #include "tablesconfig.h"
 #include "xlsx.h"
 
 #include <QCoreApplication>
-#include <QDate>
-#include <QFileInfo>
-#include <QMetaType>
-#include <QMarginsF>
-#include <QPageLayout>
-#include <QPageSize>
-#include <QPair>
-#include <QPdfWriter>
-#include <QPrintDialog>
-#include <QPrinter>
+#include <QHash>
 #include <QSaveFile>
 #include <QSet>
 #include <QSettings>
-#include <QTextDocument>
 #include <QVariant>
 
 #include <algorithm>
@@ -62,28 +54,6 @@ QVariantList sectionsToVariant(const QString& language)
     return sections;
 }
 
-/// Completa els camps absents amb el valor per defecte del formulari.
-QVariantMap withDefaults(const QVariantMap& data)
-{
-    QVariantMap result;
-    for (const config::SectionDef& section : config::sections()) {
-        for (const config::FieldDef& field : section.fields) {
-            QString value;
-            if (!data.contains(field.id) || data.value(field.id).isNull()) {
-                const QVector<config::FieldOption> options =
-                    optionsstore::optionsFor(field);
-                if (field.type == QStringLiteral("select") && !options.isEmpty()) {
-                    value = options.first().value;
-                }
-            } else {
-                value = data.value(field.id).toString();
-            }
-            result.insert(field.id, value);
-        }
-    }
-    return result;
-}
-
 QVariantMap failure(const QString& message)
 {
     return {
@@ -100,212 +70,9 @@ QVariantMap success(const QString& message)
     };
 }
 
-/// Clau tolerant a accents, majúscules i espais per emparellar capçaleres.
-QString normalizedKey(const QString& text)
-{
-    const QString decomposed = text.normalized(QString::NormalizationForm_D);
-    QString withoutMarks;
-    withoutMarks.reserve(decomposed.size());
-    for (const QChar character : decomposed) {
-        if (character.category() != QChar::Mark_NonSpacing) {
-            withoutMarks.append(character);
-        }
-    }
-
-    QString cleaned;
-    cleaned.reserve(withoutMarks.size());
-    for (const QChar character : withoutMarks.toLower()) {
-        if (character.isLetterOrNumber() || character.isSpace()) {
-            cleaned.append(character);
-        }
-    }
-    return cleaned.simplified();
-}
-
-QHash<QString, QString> buildHeaderMap()
-{
-    QHash<QString, QString> map;
-    QSet<QString> ambiguous;
-
-    const auto add = [&map, &ambiguous](const QString& text, const QString& fieldId) {
-        const QString key = normalizedKey(text);
-        if (key.isEmpty() || ambiguous.contains(key)) {
-            return;
-        }
-        if (map.contains(key) && map.value(key) != fieldId) {
-            map.remove(key);
-            ambiguous.insert(key);
-            return;
-        }
-        map.insert(key, fieldId);
-    };
-
-    add(QStringLiteral("ID"), QStringLiteral("id"));
-    for (const config::SectionDef& section : config::sections()) {
-        for (const config::FieldDef& field : section.fields) {
-            add(field.id, field.id);
-            add(field.label, field.id);
-            add(i18n::tr(QStringLiteral("en"), field.label), field.id);
-            add(i18n::tr(QStringLiteral("es"), field.label), field.id);
-            add(i18n::tr(QStringLiteral("ca"), field.label), field.id);
-        }
-    }
-
-    // Les vistes parcials exporten les capçaleres de les seves columnes.
-    for (const TableDef& table : tablesconfig::tables()) {
-        for (const ColumnDef& column : table.columns) {
-            if (column.field.isEmpty()) {
-                continue;
-            }
-            add(column.header, column.field);
-            add(i18n::tr(QStringLiteral("en"), column.header), column.field);
-            add(i18n::tr(QStringLiteral("es"), column.header), column.field);
-            add(i18n::tr(QStringLiteral("ca"), column.header), column.field);
-        }
-    }
-
-    return map;
-}
-
-QString normalizeImportedValue(const config::FieldDef& field, QString value)
-{
-    value = value.trimmed();
-    if (value.isEmpty()) {
-        return value;
-    }
-
-    if (field.type == QStringLiteral("select")) {
-        const QString valueKey = normalizedKey(value);
-        for (const config::FieldOption& option : optionsstore::optionsFor(field)) {
-            if (value.compare(option.value, Qt::CaseInsensitive) == 0
-                || valueKey == normalizedKey(option.value)
-                || valueKey == normalizedKey(option.label)
-                || valueKey == normalizedKey(i18n::tr(QStringLiteral("en"), option.label))
-                || valueKey == normalizedKey(i18n::tr(QStringLiteral("es"), option.label))
-                || valueKey == normalizedKey(i18n::tr(QStringLiteral("ca"), option.label))) {
-                return option.value;
-            }
-        }
-        return value;
-    }
-
-    if (field.id == QStringLiteral("text_datanaix")
-        || field.id == QStringLiteral("text_databapt")
-        || field.id == QStringLiteral("text_diacomunio")) {
-        bool ok = false;
-        const double serial = value.toDouble(&ok);
-        if (ok && serial >= 1.0 && serial < 80000.0) {
-            const QDate date = QDate(1899, 12, 30).addDays(int(serial));
-            if (date.isValid()) {
-                return date.toString(QStringLiteral("dd/MM/yyyy"));
-            }
-        }
-    }
-
-    return value;
-}
-
 QString localPath(const QUrl& url)
 {
     return url.isLocalFile() ? url.toLocalFile() : url.toString();
-}
-
-QString htmlEscape(const QString& text)
-{
-    return text.toHtmlEscaped();
-}
-
-QString displayValue(const QString& language, const config::FieldDef& field,
-                     const QVariantMap& data)
-{
-    const QString raw = data.value(field.id).toString().trimmed();
-    if (raw.isEmpty()) {
-        return QString();
-    }
-    if (field.type == QStringLiteral("select")) {
-        for (const config::FieldOption& option : optionsstore::optionsFor(field)) {
-            if (option.value == raw) {
-                return i18n::tr(language, option.label);
-            }
-        }
-    }
-    return raw;
-}
-
-QString buildFormHtml(const QString& language, const QVariantMap& data)
-{
-    const QString title = i18n::tr(language, QStringLiteral("FORMACIÓ CATÒLICA"));
-    const QString subtitle = i18n::tr(language,
-                                      QStringLiteral("FORMULARI INSCRIPCIÓ DE DADES"));
-
-    QString html;
-    html += QStringLiteral("<html><head><meta charset='utf-8'>"
-                           "<style>"
-                           "body{font-family:'Noto Sans','DejaVu Sans',sans-serif;"
-                           "font-size:9pt;color:#1f2a44;margin:0;}"
-                           "h1{font-size:16pt;margin:0 0 2px 0;color:#5b6abf;}"
-                           "h2{font-size:10pt;margin:0 0 10px 0;color:#555;}"
-                           ".section{margin-top:8px;}"
-                           ".section-title{background:#5b6abf;color:white;"
-                           "font-weight:bold;padding:4px 8px;font-size:9pt;}"
-                           "table.fields{width:100%;border-collapse:collapse;}"
-                           "table.fields td{border:1px solid #d8deea;padding:4px 6px;"
-                           "vertical-align:top;width:25%;}"
-                           ".label{font-size:7pt;color:#666;display:block;}"
-                           ".value{font-size:9pt;min-height:12px;}"
-                           "</style></head><body>");
-    html += QStringLiteral("<h1>%1</h1><h2>%2</h2>")
-                .arg(htmlEscape(title), htmlEscape(subtitle));
-
-    for (const config::SectionDef& section : config::sections()) {
-        html += QStringLiteral("<div class='section'>");
-        html += QStringLiteral("<div class='section-title'>%1</div>")
-                    .arg(htmlEscape(i18n::tr(language, section.title)));
-        html += QStringLiteral("<table class='fields'><tr>");
-
-        const int columns = section.fields.size() >= 9 ? 3 : 2;
-        int col = 0;
-        for (const config::FieldDef& field : section.fields) {
-            if (col == columns) {
-                html += QStringLiteral("</tr><tr>");
-                col = 0;
-            }
-            const QString label = i18n::tr(language, field.label);
-            const QString value = displayValue(language, field, data);
-            html += QStringLiteral(
-                        "<td><span class='label'>%1</span>"
-                        "<div class='value'>%2</div></td>")
-                        .arg(htmlEscape(label),
-                             htmlEscape(value).isEmpty()
-                                 ? QStringLiteral("&nbsp;")
-                                 : htmlEscape(value));
-            ++col;
-        }
-        while (col > 0 && col < columns) {
-            html += QStringLiteral("<td>&nbsp;</td>");
-            ++col;
-        }
-        html += QStringLiteral("</tr></table></div>");
-    }
-
-    html += QStringLiteral("</body></html>");
-    return html;
-}
-
-void paintForm(QPagedPaintDevice* device, const QString& language,
-               const QVariantMap& data)
-{
-    QTextDocument doc;
-    doc.setHtml(buildFormHtml(language, data));
-    // `print` respecta la paginació del dispositiu (A4 horitzontal) i
-    // reparteix el contingut entre pàgines si el formulari no hi cap.
-    doc.print(device);
-}
-
-QPageLayout formPageLayout()
-{
-    return QPageLayout(QPageSize(QPageSize::A4), QPageLayout::Landscape,
-                       QMarginsF(10, 10, 10, 10), QPageLayout::Millimeter);
 }
 
 }  // namespace
@@ -530,7 +297,7 @@ QVariantMap AppBackend::createRecord(const QVariantMap& data)
     }
 
     try {
-        database::create(withDefaults(data));
+        database::create(importmapper::withDefaults(data));
         refreshAll();
         return success(i18n::tr(
             m_language,
@@ -550,7 +317,7 @@ QVariantMap AppBackend::updateRecord(const QVariantMap& data)
     }
 
     try {
-        database::update(m_editId, withDefaults(data));
+        database::update(m_editId, importmapper::withDefaults(data));
         refreshAll();
         loadRecord(m_editId);
         return success(i18n::tr(
@@ -757,26 +524,18 @@ QVariantMap AppBackend::importTable(const QString& tableId, const QUrl& url)
     xlsx::Sheet sheet;
     QString error;
     if (!xlsx::importSheet(path, &sheet, &error)) {
-        const QString openPrefix = QStringLiteral("No s'ha pogut obrir el fitxer: ");
         QString localizedError = i18n::tr(m_language, error);
-        if (error.startsWith(openPrefix)) {
-            localizedError = i18n::tr(m_language, openPrefix)
-                             + error.mid(openPrefix.size());
+        if (error.startsWith(xlsx::kOpenErrorPrefix)) {
+            localizedError = i18n::tr(m_language, xlsx::kOpenErrorPrefix)
+                             + error.mid(xlsx::kOpenErrorPrefix.size());
         }
         return failure(i18n::tr(m_language,
                                 QStringLiteral("❌ No s'ha pogut importar: "))
                        + localizedError);
     }
 
-    const QHash<QString, QString> headerMap = buildHeaderMap();
-    QVector<QPair<int, QString>> columns;
-    for (int i = 0; i < sheet.headers.size(); ++i) {
-        const QString field = headerMap.value(normalizedKey(sheet.headers.at(i)));
-        if (!field.isEmpty()) {
-            columns.append(qMakePair(i, field));
-        }
-    }
-
+    const QVector<QPair<int, QString>> columns =
+        importmapper::matchColumns(sheet.headers);
     if (columns.isEmpty()) {
         return failure(i18n::tr(
             m_language,
@@ -788,18 +547,23 @@ QVariantMap AppBackend::importTable(const QString& tableId, const QUrl& url)
     int skipped = 0;
 
     try {
-        for (const QStringList& row : sheet.rows) {
-            QVariantMap data;
-            for (const auto& column : columns) {
-                if (column.first >= row.size()) {
-                    continue;
-                }
-                QString value = row.at(column.first).trimmed();
-                if (const config::FieldDef* field = config::findField(column.second)) {
-                    value = normalizeImportedValue(*field, value);
-                }
-                data.insert(column.second, value);
+        database::beginTransaction();
+
+        // Índexs en memòria per evitar rellegir tota la taula per cada fila.
+        QHash<int, QVariantMap> recordsById;
+        QHash<QString, int> idByCode;
+        for (const QVariantMap& record : database::getAll()) {
+            const int id = record.value(QStringLiteral("id")).toInt();
+            recordsById.insert(id, record);
+            const QString code =
+                record.value(QStringLiteral("text_codi")).toString().trimmed();
+            if (!code.isEmpty() && !idByCode.contains(code)) {
+                idByCode.insert(code, id);
             }
+        }
+
+        for (const QStringList& row : sheet.rows) {
+            QVariantMap data = importmapper::mapRow(row, columns);
 
             const bool empty = std::all_of(
                 data.cbegin(), data.cend(),
@@ -830,41 +594,58 @@ QVariantMap AppBackend::importTable(const QString& tableId, const QUrl& url)
 
             QVariantMap existing;
             if (targetId > 0) {
-                existing = database::getOne(targetId);
+                existing = recordsById.value(targetId);
             }
-            if (existing.isEmpty()) {
-                const QString code =
-                    data.value(QStringLiteral("text_codi")).toString().trimmed();
-                if (!code.isEmpty()) {
-                    for (const QVariantMap& record : database::getAll()) {
-                        if (record.value(QStringLiteral("text_codi"))
-                                .toString()
-                                .trimmed()
-                            == code) {
-                            existing = record;
-                            targetId = record.value(QStringLiteral("id")).toInt();
-                            break;
-                        }
-                    }
-                }
+            const QString code =
+                data.value(QStringLiteral("text_codi")).toString().trimmed();
+            if (existing.isEmpty() && !code.isEmpty()
+                && idByCode.contains(code)) {
+                targetId = idByCode.value(code);
+                existing = recordsById.value(targetId);
             }
 
             if (!existing.isEmpty()) {
+                const QString oldCode =
+                    existing.value(QStringLiteral("text_codi")).toString().trimmed();
                 QVariantMap merged = existing;
                 for (auto it = data.cbegin(); it != data.cend(); ++it) {
                     if (it.key() != QStringLiteral("id")) {
                         merged.insert(it.key(), it.value());
                     }
                 }
-                database::update(targetId, withDefaults(merged));
+                database::update(targetId, importmapper::withDefaults(merged));
+
+                if (!oldCode.isEmpty() && oldCode != code
+                    && idByCode.value(oldCode) == targetId) {
+                    idByCode.remove(oldCode);
+                }
+                recordsById.insert(targetId, merged);
+                if (!code.isEmpty() && !idByCode.contains(code)) {
+                    idByCode.insert(code, targetId);
+                }
                 ++updated;
             } else {
                 data.remove(QStringLiteral("id"));
-                database::create(withDefaults(data));
+                const QVariantMap defaults = importmapper::withDefaults(data);
+                const int newId = database::create(defaults);
+
+                QVariantMap stored = defaults;
+                stored.insert(QStringLiteral("id"), newId);
+                recordsById.insert(newId, stored);
+                if (!code.isEmpty() && !idByCode.contains(code)) {
+                    idByCode.insert(code, newId);
+                }
                 ++created;
             }
         }
+
+        if (created + updated == 0) {
+            database::rollbackTransaction();
+        } else {
+            database::commitTransaction();
+        }
     } catch (const std::exception& exception) {
+        database::rollbackTransaction();
         refreshAll();
         return failure(i18n::tr(m_language,
                                 QStringLiteral("❌ No s'ha pogut importar: "))
@@ -888,7 +669,6 @@ QVariantMap AppBackend::importTable(const QString& tableId, const QUrl& url)
             .arg(skipped));
 }
 
-
 QVariantMap AppBackend::exportFormPdf(const QVariantMap& data, const QUrl& url)
 {
     QString path = localPath(url);
@@ -900,11 +680,12 @@ QVariantMap AppBackend::exportFormPdf(const QVariantMap& data, const QUrl& url)
         path += QStringLiteral(".pdf");
     }
 
-    QPdfWriter writer(path);
-    writer.setPageLayout(formPageLayout());
-    writer.setResolution(300);
-    writer.setTitle(i18n::tr(m_language, QStringLiteral("FORMACIÓ CATÒLICA")));
-    paintForm(&writer, m_language, data);
+    QString error;
+    if (!formdocument::exportPdf(m_language, data, path, &error)) {
+        return failure(i18n::tr(m_language,
+                                QStringLiteral("❌ No s'ha pogut exportar: "))
+                       + error);
+    }
 
     return success(i18n::tr(m_language,
                             QStringLiteral("✅ PDF generat correctament: %1"))
@@ -913,19 +694,20 @@ QVariantMap AppBackend::exportFormPdf(const QVariantMap& data, const QUrl& url)
 
 QVariantMap AppBackend::printForm(const QVariantMap& data)
 {
-    QPrinter printer(QPrinter::HighResolution);
-    printer.setPageLayout(formPageLayout());
-
-    QPrintDialog dialog(&printer);
-    dialog.setWindowTitle(
-        i18n::tr(m_language, QStringLiteral("Imprimir formulari")));
-    if (dialog.exec() != QDialog::Accepted) {
+    QString error;
+    switch (formdocument::print(m_language, data, &error)) {
+    case formdocument::PrintOutcome::Printed:
+        return success(i18n::tr(m_language,
+                                QStringLiteral("✅ Formulari enviat a la impressora.")));
+    case formdocument::PrintOutcome::Cancelled:
         return failure(i18n::tr(m_language,
                                 QStringLiteral("⚠️ Impressió cancel·lada.")));
+    case formdocument::PrintOutcome::Failed:
+        break;
     }
 
-    paintForm(&printer, m_language, data);
-    return success(i18n::tr(m_language,
-                            QStringLiteral("✅ Formulari enviat a la impressora.")));
+    return failure(i18n::tr(m_language,
+                            QStringLiteral("❌ No s'ha pogut exportar: "))
+                   + error);
 }
 
