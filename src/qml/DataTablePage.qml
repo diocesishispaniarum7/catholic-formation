@@ -84,7 +84,7 @@ Item {
         // ---------- Barra de cerca i filtres ----------
         Rectangle {
             Layout.fillWidth: true
-            color: "white"
+            color: Theme.card
             radius: 8
             implicitHeight: toolbar.implicitHeight + 20
 
@@ -155,7 +155,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: "white"
+            color: Theme.card
             radius: 10
             clip: true
 
@@ -188,7 +188,7 @@ Item {
                                     leftPadding: 8
                                     rightPadding: 8
                                     text: modelData.header
-                                    color: "white"
+                                    color: Theme.textOnPrimary
                                     font.bold: true
                                     font.pointSize: 9
                                     verticalAlignment: Text.AlignVCenter
@@ -221,8 +221,8 @@ Item {
                             color: tableList.currentIndex === index
                                    ? Theme.selection
                                    : rowMouse.containsMouse
-                                     ? "#eef2fb"
-                                     : (index % 2 === 0 ? "white" : "#fafbfd")
+                                     ? Theme.rowHover
+                                     : (index % 2 === 0 ? Theme.card : Theme.rowAlternate)
 
                             Row {
                                 Repeater {
@@ -269,13 +269,10 @@ Item {
             }
         }
 
-        Label {
+        StatusMessage {
             Layout.fillWidth: true
             text: page.message
-            color: page.messageOk ? Theme.success : Theme.danger
-            font.bold: true
-            visible: text !== ""
-            wrapMode: Text.WordWrap
+            ok: page.messageOk
         }
 
         // ---------- Accions ----------

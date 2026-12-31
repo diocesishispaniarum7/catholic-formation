@@ -26,7 +26,7 @@ const QString kFileName = QStringLiteral("catequesi.db");
 
 [[noreturn]] void fail(const QString& message)
 {
-    throw std::runtime_error(message.toStdString());
+    throw std::runtime_error(message.toUtf8().constData());
 }
 
 QSqlDatabase connection()
@@ -344,6 +344,35 @@ void deleteById(int id)
     query.bindValue(QStringLiteral(":id"), id);
     if (!query.exec()) {
         fail(query.lastError().text());
+    }
+}
+
+void beginTransaction()
+{
+    QSqlDatabase db = connection();
+    if (!db.transaction()) {
+        fail(db.lastError().text());
+    }
+}
+
+void commitTransaction()
+{
+    QSqlDatabase db = connection();
+    if (!db.commit()) {
+        fail(db.lastError().text());
+    }
+}
+
+void rollbackTransaction()
+{
+    try {
+        QSqlDatabase db = connection();
+        if (!db.rollback()) {
+            qWarning("Could not roll back transaction: %s",
+                     qUtf8Printable(db.lastError().text()));
+        }
+    } catch (const std::exception& error) {
+        qWarning("Could not roll back transaction: %s", error.what());
     }
 }
 

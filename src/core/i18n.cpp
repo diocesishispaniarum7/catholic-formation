@@ -371,6 +371,16 @@ const QHash<QString, QString>& spanish()
          QStringLiteral("La hoja de cálculo está vacía.")},
         {QStringLiteral("El full de càlcul no té capçaleres."),
          QStringLiteral("La hoja de cálculo no tiene encabezados.")},
+        {QStringLiteral("El fitxer XLSX és massa gran per importar-lo."),
+         QStringLiteral("El archivo XLSX es demasiado grande para importarlo.")},
+        {QStringLiteral("Les cadenes compartides del XLSX no són XML vàlid."),
+         QStringLiteral("Las cadenas compartidas del XLSX no son XML válido.")},
+        {QStringLiteral("El full de càlcul del XLSX conté XML no vàlid."),
+         QStringLiteral("La hoja de cálculo del XLSX contiene XML no válido.")},
+        {QStringLiteral("Error de la impressora."),
+         QStringLiteral("Error de la impresora.")},
+        {QStringLiteral("No s'ha pogut carregar la interfície."),
+         QStringLiteral("No se ha podido cargar la interfaz.")},
 
     };
     return translations;
@@ -685,6 +695,15 @@ const QHash<QString, QString>& english()
         {QStringLiteral("El full de càlcul és buit."), QStringLiteral("The worksheet is empty.")},
         {QStringLiteral("El full de càlcul no té capçaleres."),
          QStringLiteral("The worksheet has no headers.")},
+        {QStringLiteral("El fitxer XLSX és massa gran per importar-lo."),
+         QStringLiteral("The XLSX file is too large to import.")},
+        {QStringLiteral("Les cadenes compartides del XLSX no són XML vàlid."),
+         QStringLiteral("The XLSX shared strings are not valid XML.")},
+        {QStringLiteral("El full de càlcul del XLSX conté XML no vàlid."),
+         QStringLiteral("The XLSX worksheet contains invalid XML.")},
+        {QStringLiteral("Error de la impressora."), QStringLiteral("Printer error.")},
+        {QStringLiteral("No s'ha pogut carregar la interfície."),
+         QStringLiteral("Could not load the interface.")},
 
         // Dropdown settings
         {QStringLiteral("Configuració dels desplegables"), QStringLiteral("Dropdown settings")},

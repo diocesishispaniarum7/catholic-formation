@@ -8,13 +8,14 @@ Button {
     property string variant: "primary"
     property color baseColor: variant === "warning" ? Theme.warning
                               : variant === "danger" ? Theme.danger
-                              : variant === "secondary" ? "#e0e0e0"
+                              : variant === "secondary" ? Theme.buttonSecondary
                               : Theme.primary
     property color hoverColor: variant === "warning" ? Theme.warningDark
                                : variant === "danger" ? Theme.dangerDark
-                               : variant === "secondary" ? "#cccccc"
+                               : variant === "secondary" ? Theme.buttonSecondaryHover
                                : Theme.primaryDark
-    property color labelColor: variant === "secondary" ? "#333333" : "white"
+    property color labelColor: variant === "secondary" ? Theme.buttonSecondaryText
+                                                        : Theme.textOnPrimary
 
     implicitHeight: 34
     leftPadding: 14
@@ -25,7 +26,7 @@ Button {
     contentItem: Text {
         text: control.text
         font: control.font
-        color: control.enabled ? control.labelColor : "#8a8f98"
+        color: control.enabled ? control.labelColor : Theme.textDisabled
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -34,7 +35,7 @@ Button {
     background: Rectangle {
         radius: 6
         color: !control.enabled
-               ? "#d5d8dd"
+               ? Theme.buttonDisabledBackground
                : control.down
                  ? Qt.darker(control.baseColor, 1.15)
                  : control.hovered

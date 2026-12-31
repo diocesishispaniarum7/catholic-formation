@@ -10,12 +10,12 @@ TextField {
     rightPadding: 8
     selectByMouse: true
     color: Theme.textDark
-    placeholderTextColor: "#9aa0aa"
+    placeholderTextColor: Theme.placeholderText
     font.pointSize: 10
 
     background: Rectangle {
         radius: 6
-        color: "#fafafa"
+        color: Theme.fieldBackground
         border.width: 1
         border.color: control.activeFocus ? Theme.primary : Theme.border
     }

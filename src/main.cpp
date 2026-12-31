@@ -4,6 +4,7 @@
 
 #include <QApplication>
 #include <QFont>
+#include <QFontDatabase>
 #include <QIcon>
 #include <QMessageBox>
 #include <QQmlApplicationEngine>
@@ -13,6 +14,16 @@
 #include <QUrl>
 
 #include <exception>
+
+namespace {
+
+void showFatalError(const QString& title, const QString& details)
+{
+    qCritical("Fatal error: %s", qUtf8Printable(details));
+    QMessageBox::critical(nullptr, title, details);
+}
+
+}  // namespace
 
 int main(int argc, char* argv[])
 {
@@ -24,7 +35,12 @@ int main(int argc, char* argv[])
     app.setDesktopFileName(QStringLiteral("catholic-formation"));
     app.setWindowIcon(QIcon(QStringLiteral(":/assets/programa_icon.jpeg")));
 
-    QFont font(QStringLiteral("Noto Sans"));
+    // Preferim Noto Sans si està instal·lada; si no, la família per defecte
+    // del sistema amb la mida desitjada (evita substitucions estranyes).
+    QFont font = app.font();
+    if (QFontDatabase::families().contains(QStringLiteral("Noto Sans"))) {
+        font.setFamily(QStringLiteral("Noto Sans"));
+    }
     font.setPointSize(10);
     app.setFont(font);
 
@@ -37,29 +53,29 @@ int main(int argc, char* argv[])
             .toString());
     i18n::installQtTranslations(language);
 
-    try {
-        database::init();
-    } catch (const std::exception& error) {
-        qCritical("No se ha podido inicializar la base de datos: %s", error.what());
-        QMessageBox::critical(
-            nullptr,
-            QStringLiteral("Catholic Formation"),
-            i18n::tr(language, QStringLiteral("No s'ha pogut obrir la base de dades:"))
-                + QLatin1Char('\n') + QString::fromLocal8Bit(error.what()));
-        return 1;
-    }
-
     // El backend se debe destruir después del engine QML para que los
     // bindings de la interfaz no queden huérfanos al cerrar la aplicación.
-    AppBackend backend;
+    try {
+        database::init();
 
-    QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
-    engine.load(QUrl(QStringLiteral("qrc:/src/qml/Main.qml")));
+        AppBackend backend;
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+        engine.load(QUrl(QStringLiteral("qrc:/src/qml/Main.qml")));
 
-    if (engine.rootObjects().isEmpty()) {
+        if (engine.rootObjects().isEmpty()) {
+            showFatalError(
+                QStringLiteral("Catholic Formation"),
+                i18n::tr(language, QStringLiteral("No s'ha pogut carregar la interfície.")));
+            return 1;
+        }
+
+        return app.exec();
+    } catch (const std::exception& error) {
+        showFatalError(
+            QStringLiteral("Catholic Formation"),
+            i18n::tr(language, QStringLiteral("No s'ha pogut obrir la base de dades:"))
+                + QLatin1Char('\n') + QString::fromUtf8(error.what()));
         return 1;
     }
-
-    return app.exec();
 }

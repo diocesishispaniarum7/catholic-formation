@@ -63,7 +63,10 @@ cmake --preset ci && cmake --build --preset ci
 ctest --preset ci --output-on-failure
 ```
 
-El test de integración cubre la interfaz QML (incluido el selector de idiomas y los traductores estándar de Qt), el backend, la importación/exportación y la ubicación/migración de la base de datos (en directorios temporales aislados).
+Se ejecutan dos pruebas CTest sobre directorios temporales aislados:
+
+- `smoke_test`: integración de la interfaz QML (incluido el selector de idiomas y los traductores estándar de Qt), el backend, la importación/exportación y la ubicación/migración de la base de datos.
+- `core_test`: robustez del lector XLSX ante archivos corruptos o XML inválido, localización de selects en `familiars`, `optionsstore`, importación atómica con rollback y codificación UTF-8 de errores, y exportación PDF con comprobación real de escritura.
 
 ## Datos y base de datos
 
@@ -134,9 +137,11 @@ Todos los archivos y scripts de empaquetado viven en `packaging/` (no se usa una
 
 ## Estructura del proyecto
 
-- `src/`: código C++ (`main.cpp`, núcleo, modelos, Excel, i18n) y `src/qml/` (interfaz QML).
+- `src/core/`: núcleo C++ (configuración, base de datos, i18n, opciones, Excel y modelos).
+- `src/ui/`: fachada QML (`appbackend`) y generación del formulario PDF/impresión (`formdocument`).
+- `src/main.cpp` y `src/qml/`: punto de entrada e interfaz QML (con tokens de diseño en `Theme.js`).
 - `assets/`: recursos gráficos e icono Windows (`programa_icon.ico`).
-- `tests/`: prueba de integración (`smoke_test.cpp`).
+- `tests/`: pruebas de integración y robustez (`smoke_test.cpp`, `core_test.cpp`).
 - `packaging/`: `.desktop`, AppStream (`metainfo.xml`), icono Linux 256×256 (`catholic-formation.png`), script NSIS, `LEEME.txt`, `deploy-windows.py`, `version.rc.in` y scripts de empaquetado.
 - `docs/`: documentación adicional (capturas, etc.).
 - `.github/`: workflows CI/release, plantillas de issues y PR, `dependabot.yml`.

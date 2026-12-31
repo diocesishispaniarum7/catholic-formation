@@ -39,33 +39,32 @@ endif()
 # ---------------------------------------------------------------------------
 
 add_library(catholic-formation-core STATIC
-    src/config.h
-    src/config.cpp
-    src/tablesconfig.h
-    src/tablesconfig.cpp
-    src/i18n.h
-    src/i18n.cpp
-    src/optionsstore.h
-    src/optionsstore.cpp
-    src/xlsx.h
-    src/xlsx.cpp
-    src/database.h
-    src/database.cpp
-    src/peopletablemodel.h
-    src/peopletablemodel.cpp
-    src/appbackend.h
-    src/appbackend.cpp
+    src/core/config.h
+    src/core/config.cpp
+    src/core/tablesconfig.h
+    src/core/tablesconfig.cpp
+    src/core/i18n.h
+    src/core/i18n.cpp
+    src/core/importmapper.h
+    src/core/importmapper.cpp
+    src/core/optionsstore.h
+    src/core/optionsstore.cpp
+    src/core/xlsx.h
+    src/core/xlsx.cpp
+    src/core/database.h
+    src/core/database.cpp
+    src/core/peopletablemodel.h
+    src/core/peopletablemodel.cpp
 )
 
 target_link_libraries(catholic-formation-core PUBLIC
     Qt6::Core
-    Qt6::Gui
-    Qt6::Widgets
-    Qt6::PrintSupport
     Qt6::Sql
     ZLIB::ZLIB
 )
-target_include_directories(catholic-formation-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(catholic-formation-core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+)
 target_compile_definitions(catholic-formation-core PUBLIC
     CATHOLIC_FORMATION_VERSION="${PROJECT_VERSION}"
 )
@@ -74,6 +73,33 @@ if(MSVC)
     target_compile_options(catholic-formation-core PRIVATE /W4)
 else()
     target_compile_options(catholic-formation-core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---------------------------------------------------------------------------
+# Interfaz C++: fachada para QML y generación del formulario (PDF / impresión)
+# ---------------------------------------------------------------------------
+
+add_library(catholic-formation-ui STATIC
+    src/ui/appbackend.h
+    src/ui/appbackend.cpp
+    src/ui/formdocument.h
+    src/ui/formdocument.cpp
+)
+
+target_link_libraries(catholic-formation-ui PUBLIC
+    catholic-formation-core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::PrintSupport
+)
+target_include_directories(catholic-formation-ui PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
+)
+
+if(MSVC)
+    target_compile_options(catholic-formation-ui PRIVATE /W4)
+else()
+    target_compile_options(catholic-formation-ui PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -94,6 +120,7 @@ set(APP_QML_FILES
     src/qml/AppButton.qml
     src/qml/AppTextField.qml
     src/qml/AppComboBox.qml
+    src/qml/StatusMessage.qml
     src/qml/Theme.js
 )
 
@@ -124,7 +151,7 @@ if(WIN32)
 endif()
 
 target_link_libraries(catholic-formation PRIVATE
-    catholic-formation-core
+    catholic-formation-ui
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
@@ -259,7 +286,7 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(catholic-formation-smoke-test tests/smoke_test.cpp)
     target_link_libraries(catholic-formation-smoke-test PRIVATE
-        catholic-formation-core
+        catholic-formation-ui
         Qt6::Gui
         Qt6::Qml
         Qt6::Quick
@@ -283,5 +310,24 @@ if(BUILD_TESTING)
     add_test(NAME smoke_test COMMAND catholic-formation-smoke-test)
     set_tests_properties(smoke_test PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+    )
+
+    add_executable(catholic-formation-core-test tests/core_test.cpp)
+    target_link_libraries(catholic-formation-core-test PRIVATE
+        catholic-formation-ui
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Sql
+    )
+
+    if(MSVC)
+        target_compile_options(catholic-formation-core-test PRIVATE /W4)
+    else()
+        target_compile_options(catholic-formation-core-test PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_test(NAME core_test COMMAND catholic-formation-core-test)
+    set_tests_properties(core_test PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
 endif()

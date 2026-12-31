@@ -56,7 +56,7 @@ Dialog {
                         Text {
                             anchors.centerIn: parent
                             text: "⛪"
-                            color: "white"
+                            color: Theme.textOnPrimary
                             font.pointSize: 30
                         }
                     }
@@ -250,7 +250,7 @@ Dialog {
                 Layout.fillWidth: true
                 implicitHeight: noticeLayout.implicitHeight + 28
                 radius: 12
-                color: "#fff7e6"
+                color: Theme.noticeBackground
                 border.width: 1
                 border.color: Theme.warning
 

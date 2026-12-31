@@ -105,7 +105,7 @@ Dialog {
             Rectangle {
                 Layout.preferredWidth: 300
                 Layout.fillHeight: true
-                color: "white"
+                color: Theme.card
                 radius: 10
                 clip: true
 
@@ -129,8 +129,8 @@ Dialog {
                         color: dialog.currentFieldId === modelData.id
                                ? Theme.selection
                                : fieldMouse.containsMouse
-                                 ? "#f2f5fd"
-                                 : (index % 2 === 0 ? "white" : "#fafbfd")
+                                 ? Theme.listHover
+                                 : (index % 2 === 0 ? Theme.card : Theme.rowAlternate)
 
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -175,7 +175,7 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: "white"
+                color: Theme.card
                 radius: 10
 
                 ColumnLayout {
@@ -280,13 +280,10 @@ Dialog {
                         wrapMode: Text.WordWrap
                     }
 
-                    Label {
+                    StatusMessage {
                         Layout.fillWidth: true
                         text: dialog.message
-                        color: dialog.messageOk ? Theme.success : Theme.danger
-                        font.bold: true
-                        visible: text !== ""
-                        wrapMode: Text.WordWrap
+                        ok: dialog.messageOk
                     }
 
                     RowLayout {

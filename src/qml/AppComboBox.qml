@@ -16,14 +16,14 @@ ComboBox {
         rightPadding: 4
         text: control.displayText
         font: control.font
-        color: control.enabled ? Theme.textDark : "#8a8f98"
+        color: control.enabled ? Theme.textDark : Theme.textDisabled
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
 
     background: Rectangle {
         radius: 6
-        color: "#fafafa"
+        color: Theme.fieldBackground
         border.width: 1
         border.color: control.activeFocus || control.popup.visible ? Theme.primary : Theme.border
     }
@@ -50,7 +50,7 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: item.highlighted ? Theme.selection : "white"
+            color: item.highlighted ? Theme.selection : Theme.card
         }
     }
 
@@ -71,7 +71,7 @@ ComboBox {
 
         background: Rectangle {
             radius: 6
-            color: "white"
+            color: Theme.card
             border.width: 1
             border.color: Theme.border
         }

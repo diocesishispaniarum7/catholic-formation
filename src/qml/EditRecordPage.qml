@@ -45,13 +45,10 @@ Item {
             elide: Text.ElideRight
         }
 
-        Label {
+        StatusMessage {
             Layout.fillWidth: true
             text: page.message
-            color: page.messageOk ? Theme.success : Theme.danger
-            font.bold: true
-            visible: text !== ""
-            wrapMode: Text.WordWrap
+            ok: page.messageOk
         }
 
         // ---------- Selector de registre ----------
@@ -59,7 +56,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: selectorContent.implicitHeight + 28
             visible: !page.hasSelection
-            color: "white"
+            color: Theme.card
             radius: 10
 
             ColumnLayout {

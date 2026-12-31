@@ -64,7 +64,7 @@ ScrollView {
                 required property var modelData
 
                 Layout.fillWidth: true
-                color: "white"
+                color: Theme.card
                 radius: 10
                 clip: true
                 implicitHeight: cardContent.implicitHeight
@@ -84,7 +84,7 @@ ScrollView {
                             anchors.fill: parent
                             anchors.leftMargin: 12
                             text: card.modelData.title
-                            color: "white"
+                            color: Theme.textOnPrimary
                             font.bold: true
                             font.pointSize: 11
                             verticalAlignment: Text.AlignVCenter

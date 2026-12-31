@@ -203,7 +203,7 @@ const QVector<SectionDef>& sections()
 
 const FieldDef* findField(const QString& id)
 {
-    for (const SectionDef& section : buildSections()) {
+    for (const SectionDef& section : sections()) {
         for (const FieldDef& field : section.fields) {
             if (field.id == id) {
                 return &field;
@@ -216,7 +216,7 @@ const FieldDef* findField(const QString& id)
 QStringList allFields()
 {
     QStringList fields;
-    for (const SectionDef& section : buildSections()) {
+    for (const SectionDef& section : sections()) {
         for (const FieldDef& field : section.fields) {
             fields << field.id;
         }

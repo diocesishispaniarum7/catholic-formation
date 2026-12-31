@@ -36,4 +36,13 @@ void update(int id, const QVariantMap& data);
 /// Elimina un registre per id.
 void deleteById(int id);
 
+/// Inicia una transacción en la conexión de la base de datos.
+void beginTransaction();
+
+/// Confirma la transacción en curso.
+void commitTransaction();
+
+/// Revierte la transacción en curso. No lanza excepciones.
+void rollbackTransaction();
+
 }  // namespace database
